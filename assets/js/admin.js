@@ -168,3 +168,75 @@
     $b.on('input change', 'input, textarea', update); update();
   });
 })(jQuery);
+
+/* Κρύψιμο όσων δεν αφορούν τη βαθμίδα/τον τύπο του σχολείου (0.9.11) */
+(function ($) {
+  'use strict';
+  $(function () {
+    var $level = $('#sef-school_level'), $kind = $('#sef-school_kind'), $music = $('#sef-music_school_name');
+    if (!$level.length) { return; }
+    var KEY = 'sefShowAll', showAll = false;
+    try { showAll = window.localStorage.getItem(KEY) === '1'; } catch (e) { /* χωρίς αποθήκευση */ }
+    var list = function (v) { return $.grep(String(v || '').split(','), function (x) { return x !== ''; }); };
+    function lvMatch(levels, level) {
+      return !levels.length || $.inArray('all', levels) > -1 || $.inArray(level, levels) > -1 ||
+        (level !== 'primary' && $.inArray('secondary', levels) > -1);
+    }
+    function fits(el, level, kind) {
+      var $el = $(el), lv;
+      var sel = $el.attr('data-lv-sel');
+      lv = sel ? list($el.find(sel).first().val()) : list($el.attr('data-lv'));
+      var kd = list($el.attr('data-kd'));
+      if (lvMatch(lv, level) && (!kd.length || $.inArray(kind, kd) > -1)) { return true; }
+      if ($el.attr('data-or-kd') && $el.attr('data-or-kd') === kind) { return true; }
+      // Έντυπο του Μουσικού σε Δημοτικό, όταν έχει οριστεί «Μουσικό σχολείο της περιοχής»
+      if ($el.attr('data-tomus') === '1' && level === 'primary' && $.trim($music.val() || '') !== '') { return true; }
+      // «Εμφάνιση και σε αυτό το σχολείο»: το έντυπο αφορά πλέον το σχολείο
+      return $el.find('[data-sef-keep]').is(':checked');
+    }
+    function label() {
+      var l = $level.find('option:selected').text(), k = $kind.val();
+      return k && k !== 'general' ? l + ' · ' + $kind.find('option:selected').text() : l;
+    }
+    // Γραμμή ενημέρωσης σε κάθε καρτέλα που έχει κάτι προς απόκρυψη
+    $('[data-sef-panel]').each(function () {
+      if (!$(this).find('[data-sef-scope]').length || $(this).attr('data-sef-panel') === 'school') { return; }
+      $(this).prepend('<p class="sef-scope-bar" data-sef-scope-bar hidden><span data-sef-scope-msg></span> ' +
+        '<label><input type="checkbox" data-sef-show-all> Εμφάνιση όλων</label></p>');
+    });
+    function apply() {
+      var level = $level.val(), kind = $kind.val();
+      $('[data-sef-panel]').each(function () {
+        var $p = $(this), hidden = 0;
+        $p.find('[data-sef-scope]').each(function () {
+          var ok = fits(this, level, kind);
+          if (!ok) { hidden++; }
+          this.hidden = !ok && !showAll;
+        });
+        $p.find('[data-sef-scope-group]').each(function () {
+          var $items = $(this).find('[data-sef-scope]');
+          this.hidden = $items.length > 0 && $items.filter(function () { return !this.hidden; }).length === 0;
+        });
+        var $bar = $p.find('[data-sef-scope-bar]');
+        $bar.prop('hidden', hidden === 0);
+        $bar.find('[data-sef-scope-msg]').text((showAll ? 'Εμφανίζονται και ' : 'Κρύβονται ') + hidden +
+          (hidden === 1 ? ' στοιχείο που δεν αφορά' : ' στοιχεία που δεν αφορούν') + ' το σχολείο (' + label() + ').');
+        $bar.find('[data-sef-show-all]').prop('checked', showAll);
+      });
+    }
+    $(document).on('change', '[data-sef-show-all]', function () {
+      showAll = this.checked;
+      try { window.localStorage.setItem(KEY, showAll ? '1' : '0'); } catch (e) { /* χωρίς αποθήκευση */ }
+      apply();
+    });
+    $level.add($kind).on('change', apply);
+    $music.on('input', apply);
+    $(document).on('change', '[data-sef-keep]', apply);
+    // Αλλαγή βαθμίδας σε μια γραμμή (υπηρεσίες / απουσίες): δεν κρύβεται αμέσως όσο τη διορθώνει κανείς.
+    $(document).on('change', '[data-sef-scope] [data-sef-level]', function () {
+      var tr = $(this).closest('[data-sef-scope]')[0];
+      if (tr && !fits(tr, $level.val(), $kind.val())) { $(tr).addClass('is-other-level'); }
+    });
+    apply();
+  });
+})(jQuery);

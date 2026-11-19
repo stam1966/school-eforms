@@ -98,3 +98,7 @@
 .sef-pb-frame.is-side { max-width: 300px; }
 .sef-pb-frame .sef-promo [hidden] { display: none !important; }
 @media (max-width: 960px) { .sef-promo-builder { grid-template-columns: 1fr; } }
+/* 0.9.11: όσα δεν αφορούν το σχολείο */
+.sef-scope-bar{margin:8px 0 14px;padding:8px 12px;background:#f0f6fc;border-left:4px solid #72aee6;font-size:13px}
+.sef-scope-bar label{margin-left:8px;white-space:nowrap}
+[data-sef-scope][hidden],[data-sef-scope-group][hidden]{display:none!important}

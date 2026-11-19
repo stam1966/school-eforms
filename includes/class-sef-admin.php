@@ -232,13 +232,23 @@ final class SEF_Admin {
 		<?php
 	}
 
+	/**
+	 * Χαρακτηριστικά για το κρύψιμο όσων δεν αφορούν το σχολείο (0.9.11): βαθμίδες, τύποι σχολείου,
+	 * «και σε Δημοτικό προς το Μουσικό», και εναλλακτικός τύπος (π.χ. ρύθμιση που αφορά Δημοτικό Ή Μουσικό).
+	 * Ο έλεγχος γίνεται στο admin.js, ζωντανά με τις επιλογές της καρτέλας «Σχολείο».
+	 */
+	private static function scope_attrs( $levels = array(), $kinds = array(), $tomus = false, $or_kind = '' ) {
+		return 'data-sef-scope data-lv="' . esc_attr( implode( ',', array_filter( (array) $levels ) ) ) . '" data-kd="' . esc_attr( implode( ',', array_filter( (array) $kinds ) ) ) . '"'
+			. ( $tomus ? ' data-tomus="1"' : '' ) . ( $or_kind ? ' data-or-kd="' . esc_attr( $or_kind ) . '"' : '' );
+	}
+
 	/** Μία γραμμή του πίνακα «Χρήσιμες υπηρεσίες». */
 	private static function link_row( $i, $row, $school_type ) {
 		$row   = array_merge( array( 'title' => '', 'url' => '', 'desc' => '', 'level' => 'all', 'for' => 'all' ), (array) $row );
 		$base  = SEF_Settings::OPTION . '[links][' . $i . ']';
 		$other = ! SEF_Settings::level_matches( array( $row['level'] ), $school_type );
 		?>
-		<tr class="<?php echo $other ? 'is-other-level' : ''; ?>" data-sef-link-row>
+		<tr class="<?php echo $other ? 'is-other-level' : ''; ?>" data-sef-link-row data-sef-scope data-lv-sel="[data-sef-level]">
 			<td class="col-drag"><button type="button" class="button-link" data-sef-up aria-label="Πάνω">↑</button><button type="button" class="button-link" data-sef-down aria-label="Κάτω">↓</button></td>
 			<td><input type="text" class="widefat" name="<?php echo esc_attr( $base . '[title]' ); ?>" value="<?php echo esc_attr( $row['title'] ); ?>" maxlength="120" aria-label="Τίτλος"></td>
 			<td><input type="url" class="widefat code" name="<?php echo esc_attr( $base . '[url]' ); ?>" value="<?php echo esc_attr( $row['url'] ); ?>" placeholder="https://" aria-label="Διεύθυνση"></td>
@@ -279,12 +289,12 @@ final class SEF_Admin {
 		$row  = array_merge( array( 'id' => '', 'label' => '', 'text' => '', 'level' => 'all', 'docs' => '', 'enabled' => '1' ), (array) $row );
 		$base = SEF_Settings::OPTION . '[absence_cases][' . $i . ']';
 		?>
-		<tr data-sef-leave-row class="<?php echo SEF_Settings::level_matches( array( $row['level'] ) ) ? '' : 'is-other-level'; ?>">
+		<tr data-sef-leave-row data-sef-scope data-lv-sel="[data-sef-level]" class="<?php echo SEF_Settings::level_matches( array( $row['level'] ) ) ? '' : 'is-other-level'; ?>">
 			<td class="col-drag"><button type="button" class="button-link" data-sef-up aria-label="Πάνω">↑</button><button type="button" class="button-link" data-sef-down aria-label="Κάτω">↓</button><input type="hidden" name="<?php echo esc_attr( $base . '[id]' ); ?>" value="<?php echo esc_attr( $row['id'] ); ?>"></td>
 			<td class="col-on"><label class="sef-toggle"><input type="checkbox" name="<?php echo esc_attr( $base . '[enabled]' ); ?>" value="1" <?php checked( '1', $row['enabled'] ); ?>><span class="screen-reader-text">Ενεργή</span></label></td>
 			<td><input type="text" class="widefat" name="<?php echo esc_attr( $base . '[label]' ); ?>" value="<?php echo esc_attr( $row['label'] ); ?>" maxlength="120" aria-label="Περίπτωση (στη λίστα)"></td>
 			<td><textarea class="widefat" rows="3" name="<?php echo esc_attr( $base . '[text]' ); ?>" aria-label="Φράση στη δήλωση"><?php echo esc_textarea( $row['text'] ); ?></textarea></td>
-			<td class="col-level"><select name="<?php echo esc_attr( $base . '[level]' ); ?>" aria-label="Βαθμίδα">
+			<td class="col-level"><select name="<?php echo esc_attr( $base . '[level]' ); ?>" aria-label="Βαθμίδα" data-sef-level>
 				<?php foreach ( SEF_Settings::levels() as $k => $label ) : ?>
 					<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $row['level'], $k ); ?>><?php echo esc_html( $label ); ?></option>
 				<?php endforeach; ?>
@@ -429,13 +439,15 @@ final class SEF_Admin {
 									<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $s['school_kind'], $k ); ?>><?php echo esc_html( $label ); ?></option>
 								<?php endforeach; ?>
 							</select>
-							<p class="description">Ενεργοποιεί τα ειδικά έντυπα του τύπου (π.χ. Μουσικό), όταν προστεθούν.</p>
+							<p class="description">Ενεργοποιεί τα ειδικά έντυπα του τύπου (π.χ. Μουσικό).</p>
+							<p class="description">Με τη βαθμίδα και τον τύπο, οι υπόλοιπες καρτέλες <b>κρύβουν ό,τι δεν αφορά το σχολείο</b> (έντυπα, ρυθμίσεις τους, υπηρεσίες, περιπτώσεις απουσιών). Σε κάθε καρτέλα υπάρχει επιλογή «Εμφάνιση όλων».</p>
 						</td></tr>
 						<tr><th scope="row"><label for="sef-sections">Τμήματα</label></th><td>
 							<textarea id="sef-sections" class="large-text" rows="2" name="<?php echo self::name( 'sections' ); // phpcs:ignore ?>" placeholder="π.χ. Α1, Α2, Β1, Β2, Γ1"><?php echo esc_textarea( $s['sections'] ); ?></textarea>
 							<p class="description">Προαιρετικό. Αν συμπληρωθεί, το «Τμήμα» στα έντυπα γίνεται λίστα επιλογής· αλλιώς ελεύθερο κείμενο. Χωρίστε με κόμμα ή νέα γραμμή.</p>
 						</td></tr>
 						<?php
+						self::text( $s, 'school_year', 'Σχολικό έτος', array( 'class' => 'small-text sef-w-year', 'attr' => 'placeholder="' . esc_attr( SEF_Settings::school_year() ) . '" pattern="\d{4}-\d{4}"', 'desc' => 'Κενό = αυτόματα (' . esc_html( SEF_Settings::school_year() ) . '). Χρησιμοποιείται σε όλα τα έντυπα.' ) );
 						self::text( $s, 'school_name', 'Επωνυμία σχολείου', array( 'attr' => 'maxlength="200" required' ) );
 						self::text( $s, 'principal', 'Διευθυντής / Διευθύντρια', array( 'desc' => 'Ονοματεπώνυμο· προαιρετικό (θα χρησιμοποιείται στα έντυπα των επόμενων βημάτων).' ) );
 						$sug = SEF_Settings::suggest_gen( $s['school_name'] );
@@ -463,7 +475,7 @@ final class SEF_Admin {
 				</section>
 
 				<section class="sef-panel" data-sef-panel="forms"<?php echo 'forms' === $tab ? '' : ' hidden'; ?>>
-					<p>Ενεργοποιήστε τα έντυπα που χρειάζεστε και διαλέξτε <b>πώς υποβάλλεται</b> το καθένα. Τα έντυπα άλλης βαθμίδας ή άλλου τύπου σχολείου εμφανίζονται αχνά και δεν φαίνονται στην ιστοσελίδα, εκτός αν επιλέξετε «Εμφάνιση και σε αυτό το σχολείο».</p>
+					<p>Ενεργοποιήστε τα έντυπα που χρειάζεστε και διαλέξτε <b>πώς υποβάλλεται</b> το καθένα. Τα έντυπα άλλης βαθμίδας ή άλλου τύπου σχολείου κρύβονται εδώ και δεν φαίνονται στην ιστοσελίδα. Με «Εμφάνιση όλων» εμφανίζονται αχνά, για να επιλέξετε, αν χρειάζεται, «Εμφάνιση και σε αυτό το σχολείο».</p>
 					<?php
 					foreach ( $cats as $cid => $c ) :
 						$in_cat = array_filter( $forms, function ( $f ) use ( $cid ) { return $cid === $f['category'] && 'admin' !== $f['source']; } );
@@ -471,6 +483,7 @@ final class SEF_Admin {
 							continue;
 						}
 						?>
+						<div class="sef-scope-group" data-sef-scope-group>
 						<h2 class="sef-cat-title sef-c-<?php echo esc_attr( $cid ); ?>"><?php echo esc_html( $c['title'] ); ?></h2>
 						<table class="widefat sef-forms-table">
 							<thead><tr><th class="col-on">Ενεργό</th><th>Έντυπο</th><th class="col-mode">Τρόπος υποβολής</th><th class="col-sc">Shortcode</th></tr></thead>
@@ -485,7 +498,7 @@ final class SEF_Admin {
 								$tomus = SEF_Forms::to_music( $f );
 								$base  = SEF_Settings::OPTION . '[forms][' . $id . ']';
 								?>
-								<tr class="<?php echo $other ? 'is-other-level' : ''; ?>">
+								<tr class="<?php echo $other ? 'is-other-level' : ''; ?>" <?php echo self::scope_attrs( $f['levels'], $f['school_kinds'], ! empty( $f['primary_to_music'] ) ); // phpcs:ignore ?>>
 									<td class="col-on"><label class="sef-toggle"><input type="checkbox" name="<?php echo esc_attr( $base . '[enabled]' ); ?>" value="1" <?php checked( $conf['enabled'] ); ?>><span class="screen-reader-text">Ενεργό: <?php echo esc_html( $f['label'] ); ?></span></label></td>
 									<td><strong><?php echo esc_html( $f['label'] ); ?></strong>
 										<?php if ( 'custom' === $f['source'] ) : ?><span class="sef-source sef-source-custom">Πρόσθετο</span>
@@ -497,7 +510,7 @@ final class SEF_Admin {
 										<?php if ( $tomus ) : ?><br><em class="sef-level-note">Στο Δημοτικό απευθύνεται στο «<?php echo esc_html( $s['music_school_name'] ); ?>»· ο γονέας το στέλνει <?php echo is_email( $s['music_school_email'] ) ? 'με email στο ' . esc_html( $s['music_school_email'] ) . ' ή το τυπώνει' : 'τυπωμένο (δεν έχει οριστεί email Μουσικού)'; ?>.</em><?php endif; ?>
 										<?php if ( $other && ! empty( $f['primary_to_music'] ) && 'primary' === $s['school_level'] ) : ?><br><em class="sef-level-note">Για να εμφανίζεται στο Δημοτικό, συμπληρώστε παρακάτω «Μουσικό σχολείο της περιοχής».</em><?php endif; ?>
 										<?php if ( $other ) : ?><br><em class="sef-level-note">Προορίζεται για: <?php echo esc_html( self::levels_text( $f['levels'], $f['school_kinds'] ) ); ?></em>
-											<br><label class="sef-other-level"><input type="checkbox" name="<?php echo esc_attr( $base . '[other_level]' ); ?>" value="1" <?php checked( $conf['other_level'] ); ?>> Εμφάνιση και σε αυτό το σχολείο</label>
+											<br><label class="sef-other-level"><input type="checkbox" name="<?php echo esc_attr( $base . '[other_level]' ); ?>" value="1" <?php checked( $conf['other_level'] ); ?> data-sef-keep> Εμφάνιση και σε αυτό το σχολείο</label>
 										<?php endif; ?></td>
 									<td class="col-mode">
 										<?php if ( 'link' === $f['kind'] ) : ?>
@@ -540,6 +553,7 @@ final class SEF_Admin {
 							<?php endforeach; ?>
 							</tbody>
 						</table>
+						</div>
 					<?php endforeach; ?>
 					<div class="sef-card-admin">
 						<h2>Πρόσθετα και προσαρμοσμένα υποδείγματα</h2>
@@ -555,30 +569,33 @@ final class SEF_Admin {
 						<?php endif; ?>
 						<span class="description">Αντιγράφει ένα σχολιασμένο υπόδειγμα υπεύθυνης δήλωσης, που εξηγεί όλα τα διαθέσιμα πεδία. Τα αρχεία επεξεργάζονται με τη Διαχείριση αρχείων του hosting ή FTP.</span></p>
 					</div>
+					<div class="sef-scope-group" <?php echo self::scope_attrs( array( 'secondary' ) ); // phpcs:ignore ?>>
 					<h2>Ενισχυτική διδασκαλία</h2>
 					<table class="form-table" role="presentation">
-						<?php
-						self::text( $s, 'school_year', 'Σχολικό έτος', array( 'class' => 'small-text sef-w-year', 'attr' => 'placeholder="' . esc_attr( SEF_Settings::school_year() ) . '" pattern="\d{4}-\d{4}"', 'desc' => 'Κενό = αυτόματα (' . esc_html( SEF_Settings::school_year() ) . '). Χρησιμοποιείται σε όλα τα έντυπα.' ) );
-						self::text( $s, 'remedial_ops', 'Κωδικός ΟΠΣ πράξης', array( 'class' => 'regular-text' ) );
-						?>
+						<?php self::text( $s, 'remedial_ops', 'Κωδικός ΟΠΣ πράξης', array( 'class' => 'regular-text' ) ); ?>
 						<tr><th scope="row"><label for="sef-remedial_subjects">Μαθήματα</label></th><td><textarea id="sef-remedial_subjects" class="large-text" rows="6" name="<?php echo self::name( 'remedial_subjects' ); // phpcs:ignore ?>"><?php echo esc_textarea( $s['remedial_subjects'] ); ?></textarea><p class="description">Ένα μάθημα ανά γραμμή.</p></td></tr>
 					</table>
+					</div>
+					<div class="sef-scope-group" data-sef-scope-group>
 					<h2>Εποχικά έντυπα</h2>
 					<table class="form-table" role="presentation">
-						<tr><th scope="row"><label for="sef-allday_zones">Ζώνες Ολοήμερου</label></th><td><textarea id="sef-allday_zones" class="large-text" rows="3" name="<?php echo self::name( 'allday_zones' ); // phpcs:ignore ?>"><?php echo esc_textarea( $s['allday_zones'] ); ?></textarea><p class="description">Μία ανά γραμμή, όπως θα τυπώνονται στην «Εγγραφή στο Ολοήμερο» (κουτάκια).</p></td></tr>
-						<tr><th scope="row"><label for="sef-music_school_name">Μουσικό σχολείο της περιοχής</label></th><td><input id="sef-music_school_name" type="text" class="regular-text" maxlength="150" name="<?php echo self::name( 'music_school_name' ); // phpcs:ignore ?>" value="<?php echo esc_attr( $s['music_school_name'] ); ?>" placeholder="π.χ. Μουσικό Γυμνάσιο Λαμίας με Λ.Τ.">
+						<tr <?php echo self::scope_attrs( array( 'primary' ) ); // phpcs:ignore ?>><th scope="row"><label for="sef-allday_zones">Ζώνες Ολοήμερου</label></th><td><textarea id="sef-allday_zones" class="large-text" rows="3" name="<?php echo self::name( 'allday_zones' ); // phpcs:ignore ?>"><?php echo esc_textarea( $s['allday_zones'] ); ?></textarea><p class="description">Μία ανά γραμμή, όπως θα τυπώνονται στην «Εγγραφή στο Ολοήμερο» (κουτάκια).</p></td></tr>
+						<tr <?php echo self::scope_attrs( array( 'primary' ) ); // phpcs:ignore ?>><th scope="row"><label for="sef-music_school_name">Μουσικό σχολείο της περιοχής</label></th><td><input id="sef-music_school_name" type="text" class="regular-text" maxlength="150" name="<?php echo self::name( 'music_school_name' ); // phpcs:ignore ?>" value="<?php echo esc_attr( $s['music_school_name'] ); ?>" placeholder="π.χ. Μουσικό Γυμνάσιο Λαμίας με Λ.Τ.">
 							<p><label for="sef-music_school_email">Email του:</label> <input id="sef-music_school_email" type="email" class="regular-text" name="<?php echo self::name( 'music_school_email' ); // phpcs:ignore ?>" value="<?php echo esc_attr( $s['music_school_email'] ); ?>" placeholder="π.χ. mail@gym-mous-lamias.fth.sch.gr"></p>
 							<p class="description">Για <b>Δημοτικά</b>: με το όνομα συμπληρωμένο, τα έντυπα του Μουσικού για τους γονείς της ΣΤ΄ («Αίτηση για τη διαδικασία επιλογής στην Α΄ τάξη», «Συμμετοχή σε εκπαιδευτικό πρόγραμμα») μπορούν να ενεργοποιηθούν και εδώ. Απευθύνονται στο Μουσικό και ο γονέας τα στέλνει με email σε αυτό το email ή τα τυπώνει· ποτέ αποστολή από την ιστοσελίδα.</p></td></tr>
-						<tr><th scope="row"><label for="sef-music_program">Μουσικό: εκπαιδευτικό πρόγραμμα</label></th><td><input id="sef-music_program" type="text" class="regular-text" maxlength="150" name="<?php echo self::name( 'music_program' ); // phpcs:ignore ?>" value="<?php echo esc_attr( $s['music_program'] ); ?>"><p class="description">Το όνομα του προγράμματος για μαθητές Δημοτικού (π.χ. «Ρυθμοί φιλίας, μελωδίες ειρήνης»), για το έντυπο «Συμμετοχή σε εκπαιδευτικό πρόγραμμα του σχολείου». Ο γονέας μπορεί να το διορθώσει.</p></td></tr>
-						<tr><th scope="row"><label for="sef-meals_time">Σχολικά Γεύματα: παραμονή</label></th><td><input id="sef-meals_time" type="text" class="regular-text" name="<?php echo self::name( 'meals_time' ); // phpcs:ignore ?>" value="<?php echo esc_attr( $s['meals_time'] ); ?>"><p class="description">Το διάστημα μετά το υποχρεωτικό πρωινό πρόγραμμα για το γεύμα των μαθητών εκτός Ολοήμερου, π.χ. «13.15-13.45».</p></td></tr>
-						<tr><th scope="row"><label for="sef-languages">Δεύτερες ξένες γλώσσες</label></th><td><textarea id="sef-languages" class="large-text" rows="2" name="<?php echo self::name( 'languages' ); // phpcs:ignore ?>"><?php echo esc_textarea( $s['languages'] ); ?></textarea><p class="description">Μία ανά γραμμή, όπως λέγονται στη δήλωση (π.χ. «Γαλλικά»).</p></td></tr>
+						<tr <?php echo self::scope_attrs( array( 'primary' ), array(), false, 'music' ); // phpcs:ignore ?>><th scope="row"><label for="sef-music_program">Μουσικό: εκπαιδευτικό πρόγραμμα</label></th><td><input id="sef-music_program" type="text" class="regular-text" maxlength="150" name="<?php echo self::name( 'music_program' ); // phpcs:ignore ?>" value="<?php echo esc_attr( $s['music_program'] ); ?>"><p class="description">Το όνομα του προγράμματος για μαθητές Δημοτικού (π.χ. «Ρυθμοί φιλίας, μελωδίες ειρήνης»), για το έντυπο «Συμμετοχή σε εκπαιδευτικό πρόγραμμα του σχολείου». Ο γονέας μπορεί να το διορθώσει.</p></td></tr>
+						<tr <?php echo self::scope_attrs( array( 'primary' ) ); // phpcs:ignore ?>><th scope="row"><label for="sef-meals_time">Σχολικά Γεύματα: παραμονή</label></th><td><input id="sef-meals_time" type="text" class="regular-text" name="<?php echo self::name( 'meals_time' ); // phpcs:ignore ?>" value="<?php echo esc_attr( $s['meals_time'] ); ?>"><p class="description">Το διάστημα μετά το υποχρεωτικό πρωινό πρόγραμμα για το γεύμα των μαθητών εκτός Ολοήμερου, π.χ. «13.15-13.45».</p></td></tr>
+						<tr <?php echo self::scope_attrs( array( 'primary' ) ); // phpcs:ignore ?>><th scope="row"><label for="sef-languages">Δεύτερες ξένες γλώσσες</label></th><td><textarea id="sef-languages" class="large-text" rows="2" name="<?php echo self::name( 'languages' ); // phpcs:ignore ?>"><?php echo esc_textarea( $s['languages'] ); ?></textarea><p class="description">Μία ανά γραμμή, όπως λέγονται στη δήλωση (π.χ. «Γαλλικά»).</p></td></tr>
 					</table>
 					<p class="description">Η <b>περίοδος εμφάνισης</b> κάθε εντύπου ορίζεται στη γραμμή του, στον πίνακα παραπάνω (π.χ. από 01/06 έως 30/09, κάθε χρόνο). Εκτός περιόδου το έντυπο δεν εμφανίζεται, ούτε με σύνδεσμο.</p>
+					</div>
 
+					<div class="sef-scope-group" <?php echo self::scope_attrs( array( 'primary' ) ); // phpcs:ignore ?>>
 					<h2>Δήλωση αποχώρησης μαθητή (Δημοτικό)</h2>
 					<table class="form-table" role="presentation">
 						<tr><th scope="row"><label for="sef-departure_times">Ώρες αποχώρησης</label></th><td><textarea id="sef-departure_times" class="large-text" rows="4" name="<?php echo self::name( 'departure_times' ); // phpcs:ignore ?>"><?php echo esc_textarea( $s['departure_times'] ); ?></textarea><p class="description">Μία ανά γραμμή, με τη μορφή <code>ώρα | περιγραφή</code>, π.χ. <code>13:15 | μετά τη λήξη του υποχρεωτικού πρωινού προγράμματος</code>. Στη «συνοδευόμενη αποχώρηση» εμφανίζονται ως κουτάκια· στην «αποχώρηση χωρίς συνοδό» ως λίστα ωρών.</p></td></tr>
 					</table>
+					</div>
 				</section>
 
 				<section class="sef-panel" data-sef-panel="send"<?php echo 'send' === $tab ? '' : ' hidden'; ?>>
@@ -710,7 +727,7 @@ final class SEF_Admin {
 				<section class="sef-panel" data-sef-panel="links"<?php echo 'links' === $tab ? '' : ' hidden'; ?>>
 					<p><?php self::check( $s, 'show_links', 'Εμφάνιση «Χρήσιμων υπηρεσιών» στην ιστοσελίδα' ); ?></p>
 					<p class="description">Στη στήλη <b>«Για»</b> ορίζετε πού εμφανίζεται κάθε υπηρεσία: <b>Όλους</b> = στην κεντρική σελίδα, <b>Γονείς &amp; μαθητές</b> ή <b>Εκπαιδευτικούς</b> = μέσα στην αντίστοιχη ενότητα. (Με τη διάταξη «Όλα σε μία λίστα» εμφανίζονται όλες μαζί στο τέλος.)</p>
-					<p class="description">Η ιστοσελίδα δείχνει τις υπηρεσίες για <b>όλες τις βαθμίδες</b> και όσες αφορούν τη βαθμίδα του σχολείου (τώρα: <b><?php echo esc_html( SEF_Settings::school_levels()[ $s['school_level'] ] ); ?></b>). Οι υπόλοιπες εμφανίζονται εδώ αχνά και δεν φαίνονται στο κοινό.</p>
+					<p class="description">Η ιστοσελίδα δείχνει τις υπηρεσίες για <b>όλες τις βαθμίδες</b> και όσες αφορούν τη βαθμίδα του σχολείου (τώρα: <b><?php echo esc_html( SEF_Settings::school_levels()[ $s['school_level'] ] ); ?></b>). Οι υπόλοιπες κρύβονται εδώ (με «Εμφάνιση όλων» φαίνονται αχνά) και δεν φαίνονται στο κοινό.</p>
 					<table class="widefat sef-links-table" data-sef-links>
 						<thead><tr><th class="col-drag" aria-label="Σειρά"></th><th>Τίτλος</th><th>Διεύθυνση (URL)</th><th>Σύντομη περιγραφή</th><th class="col-level">Βαθμίδα</th><th class="col-for">Για</th><th class="col-del"></th></tr></thead>
 						<tbody>
@@ -770,7 +787,7 @@ final class SEF_Admin {
 					<ul class="sef-modes-help">
 						<li><b>Περίπτωση:</b> όπως εμφανίζεται στη λίστα της οθόνης (δεν τυπώνεται στο PDF).</li>
 						<li><b>Φράση:</b> συνεχίζει τη δήλωση μετά τις ημερομηνίες, π.χ. «και παρακαλώ να δικαιολογηθούν οι απουσίες του/της για τις ημέρες αυτές …». Χωρίς διάγνωση.</li>
-						<li><b>Βαθμίδα:</b> περιπτώσεις άλλης βαθμίδας εμφανίζονται εδώ αχνά και δεν φαίνονται στο κοινό (π.χ. η «μη προσμέτρηση» αφορά Γυμνάσιο/Λύκειο).</li>
+						<li><b>Βαθμίδα:</b> περιπτώσεις άλλης βαθμίδας κρύβονται εδώ (με «Εμφάνιση όλων» φαίνονται αχνά) και δεν φαίνονται στο κοινό (π.χ. η «μη προσμέτρηση» αφορά Γυμνάσιο/Λύκειο).</li>
 					</ul>
 					<table class="widefat sef-leaves-table" data-sef-leaves data-sef-absences>
 						<thead><tr><th class="col-drag" aria-label="Σειρά"></th><th class="col-on">Ενεργή</th><th>Περίπτωση (στη λίστα)</th><th>Φράση στη δήλωση</th><th class="col-level">Βαθμίδα</th><th>Συνημμένα</th><th class="col-del"></th></tr></thead>
