@@ -345,3 +345,15 @@ form.sef-sheet .sef-pb span { position: relative; top: -12px; display: inline-bl
 .pc-body .yd-opts { margin-left: 20px; }
 .pc-sign { margin-top: 4px; }
 .pc-foot { margin-top: auto !important; padding-top: 14px; border-top: 1px solid #999; font-size: 11px; text-align: center; color: #333; }
+
+/* Ανανέωση εγγραφής Β΄/Γ΄ (0.9.12) */
+.sef-sheet .rn-year { white-space: nowrap; }
+.sef-sheet .rn-year input { width: 6.2em; font-weight: 700; text-align: center; }
+.sef-sheet .rn-classes { font-size: .82em; font-weight: 700; }
+.sef-sheet .rn-item { display: flex; gap: 8px; margin: 0 0 6px; align-items: flex-start; }
+.sef-sheet .rn-l { flex: none; width: 1.8em; font-weight: 700; }
+.sef-sheet .rn-t { flex: 1; min-width: 0; }
+.sef-sheet .rn-t .yd-line { margin: 2px 0 4px; }
+.sef-sheet .rn-t .sef-chk { align-items: flex-start; }
+.sef-sheet .rn-contacts { margin-top: 4px; }
+.sef-sheet .rn-contacts label { min-width: 13em; }
