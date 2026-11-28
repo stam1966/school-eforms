@@ -51,6 +51,8 @@ $T->yd_head(
 	<div class="rn-group" role="radiogroup" aria-label="Κηδεμονία" data-req-group="r_custody">
 		<div class="rn-item"><span class="rn-l">β.</span><div class="rn-t"><?php $T->radio( 'r_custody', 'joint', 'Είμαι νόμιμος/η κηδεμόνας ' . $law . ' και ασκώ από κοινού την κηδεμονία με τον έτερο γονέα.' ); ?></div></div>
 		<div class="rn-item"><span class="rn-l">γ.</span><div class="rn-t"><?php $T->radio( 'r_custody', 'divorce', 'Είμαι νόμιμος/η κηδεμόνας ' . $law . ' και ασκώ από κοινού νόμιμα την κηδεμονία με τον έτερο γονέα κατόπιν διαζυγίου ή διάστασης και δε μου έχει αφαιρεθεί η γονική μέριμνα.' ); ?></div></div>
+		<?php /* 0.9.13: πρόσθετη επιλογή (δεν υπάρχει στο υπόδειγμα), κατόπιν απόφασης χρήστη 28-11 */ ?>
+		<div class="rn-item"><span class="rn-l">ή</span><div class="rn-t"><?php $T->radio( 'r_custody', 'sole', 'Είμαι νόμιμος/η κηδεμόνας και ασκώ αποκλειστικά τη γονική μέριμνα του/της μαθητή/τριας.' ); ?></div></div>
 	</div>
 	<div class="rn-item"><span class="rn-l">δ.</span><div class="rn-t">Έχω λάβει γνώση του Εσωτερικού Κανονισμού Λειτουργίας <?php $T->e( '' !== $gen ? $gen : 'του σχολείου' ); ?> από την ιστοσελίδα του σχολείου και συμφωνώ.</div></div>
 	<div class="rn-item"><span class="rn-l">ε.</span><div class="rn-t">Ο/η εγγραφόμενος/η μαθητής/τρια δεν φοιτά σε άλλο <?php $T->e( $sch ); ?> ή σε αντίστοιχα σχολεία/σχολές/εκπαιδευτικά ιδρύματα της αλλοδαπής, σύμφωνα με την παρ. ΙΕ περί Διπλής Φοίτησης.</div></div>
