@@ -154,6 +154,8 @@ final class SEF_Frontend {
 			'govYd'     => $s['gov_yd_url'],
 			'email'     => is_email( $s['school_email'] ) ? $s['school_email'] : '',
 			'maxBytes'  => SEF_Settings::max_upload_bytes(),
+			'maxTotal'  => SEF_Settings::max_total_bytes(),
+			'attMax'    => SEF_Forms::ATT_MAX_FILES,
 			// Τοπικές αργίες για τον υπολογισμό ημερών άδειας σε εργάσιμες ([ηη, μμ, εεεε|0]).
 			'holidays'  => array_map( function ( $h ) { return array( $h['d'], $h['m'], $h['y'] ); }, SEF_Settings::local_holidays() ),
 			'single'    => $single,
@@ -172,6 +174,7 @@ final class SEF_Frontend {
 				'govStrict' => 'required' === $f['gov'] && '' !== $f['gov_note'],
 				'email'    => isset( $f['to_email'] ) ? $f['to_email'] : '',   // έντυπο Μουσικού σε Δημοτικό: email του Μουσικού
 				'healthBy' => 'upload' === $f['mode'] ? $f['health_by'] : '',   // είδος «για λόγους υγείας» → μόνο email
+				'att'      => 'upload' === $f['mode'] ? SEF_Forms::attachments( $f ) : array(),
 			);
 		}
 
@@ -694,6 +697,7 @@ final class SEF_Frontend {
 						<?php if ( 'none' !== $gov ) : ?><label class="sef-field"><span>Κωδικός εγγράφου gov.gr <small>(προαιρετικά)</small></span><input type="text" name="code" maxlength="40" autocomplete="off" placeholder="από το κάτω μέρος του PDF"></label><?php endif; ?>
 						<div class="sef-field"><span>Αρχείο *</span><p class="sef-muted sef-small" data-sef-upload-file>Επιλέξτε το αρχείο στον «Έλεγχο αρχείου» παραπάνω (έως <?php echo esc_html( size_format( SEF_Settings::max_upload_bytes() ) ); ?>).</p></div>
 					</div>
+					<?php self::att_fields( $f ); ?>
 					<div class="sef-challenge" data-sef-challenge>
 						<label class="sef-field"><span data-sef-question>Ερώτηση ελέγχου: φόρτωση…</span><input type="number" name="sef_answer" inputmode="numeric" min="0" max="99" required></label>
 						<input type="hidden" name="sef_cid" value="">
@@ -701,7 +705,7 @@ final class SEF_Frontend {
 					<div class="sef-hp" aria-hidden="true"><label>Μην συμπληρώνετε αυτό το πεδίο<input tabindex="-1" autocomplete="off" type="text" name="sef_website"></label></div>
 					<label class="sef-confirm"><input type="checkbox" name="sef_verified" value="1" required> <span><?php if ( 'required' === $gov ) : ?>Επισυνάπτω το αρχείο που κατέβασα από το gov.gr <b>μετά</b> τη βεβαίωση, χωρίς αλλαγές.<?php else : ?>Επισυνάπτω το τελικό PDF του εντύπου, χωρίς αλλαγές.<?php endif; ?></span></label>
 					<label class="sef-confirm"><input type="checkbox" name="sef_consent" value="1" required> <span>Διάβασα την <a href="<?php echo esc_url( $s['privacy_url'] ); ?>" target="_blank" rel="noopener noreferrer">ενημέρωση για τα προσωπικά δεδομένα</a> και κατανοώ ότι το έγγραφο θα σταλεί στο email του σχολείου.</span></label>
-					<?php if ( $f['send_note'] ) : ?><p class="sef-note"><?php echo esc_html( $f['send_note'] ); ?></p><?php endif; ?>
+					<?php if ( $f['send_note'] && ! SEF_Forms::attachments( $f ) ) : ?><p class="sef-note"><?php echo esc_html( $f['send_note'] ); ?></p><?php endif; ?>
 					<p class="sef-note">Μη στέλνετε από εδώ ιατρικά ή άλλα ευαίσθητα δικαιολογητικά.</p>
 					<div class="sef-actions"><button type="submit" class="sef-btn sef-btn-primary sef-btn-lg">Αποστολή στο σχολείο</button></div>
 					<p class="sef-status" data-sef-send-status role="status" aria-live="polite"></p>
@@ -719,6 +723,27 @@ final class SEF_Frontend {
 		<?php
 	}
 
+	/** 0.9.14: πεδία για τα δικαιολογητικά που στέλνονται μαζί με το έντυπο (αποστολή από την ιστοσελίδα). */
+	private static function att_fields( $f ) {
+		$atts = SEF_Forms::attachments( $f );
+		if ( ! $atts ) {
+			return;
+		}
+		?>
+					<fieldset class="sef-att" data-sef-att-box>
+						<legend>Δικαιολογητικά που στέλνονται μαζί</legend>
+						<p class="sef-muted sef-small">PDF ή φωτογραφία (JPG, PNG) που να διαβάζεται καθαρά. Έως <?php echo (int) SEF_Forms::ATT_MAX_FILES; ?> αρχεία σε κάθε δικαιολογητικό (π.χ. μπρος και πίσω όψη), έως <?php echo esc_html( size_format( SEF_Settings::max_upload_bytes() ) ); ?> το καθένα και <?php echo esc_html( size_format( SEF_Settings::max_total_bytes() ) ); ?> συνολικά.</p>
+						<?php foreach ( $atts as $a ) : ?>
+						<label class="sef-drop sef-drop-att">
+							<input type="file" name="sef_att_<?php echo esc_attr( $a['key'] ); ?>[]" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" data-sef-att="<?php echo esc_attr( $a['key'] ); ?>" data-label="<?php echo esc_attr( $a['label'] ); ?>"<?php echo $a['req'] ? ' data-req="1" aria-required="true"' : ''; ?>>
+							<span class="sef-drop-icon sef-drop-icon-att" aria-hidden="true">+</span>
+							<span class="sef-drop-text"><b><?php echo esc_html( $a['label'] ); ?><?php echo $a['req'] ? ' *' : ' <small class="sef-opt">(προαιρετικό)</small>'; ?></b><small data-sef-att-name>Δεν έχει επιλεγεί αρχείο</small></span>
+						</label>
+						<?php endforeach; ?>
+					</fieldset>
+		<?php
+	}
+
 	/** Οδηγίες αποστολής με email (διεύθυνση, θέμα, κουμπιά Gmail / Outlook / συσκευής). */
 	private static function mail_block( $f, $what, $to ) {
 		?>
@@ -731,14 +756,24 @@ final class SEF_Frontend {
 					<p class="sef-p">Στο <b>«Θέμα»</b> του email γράψτε:</p>
 					<div class="sef-subject-box"><span data-sef-subject></span><button type="button" class="sef-btn sef-btn-ghost sef-btn-sm" data-sef-copy="subject">Αντιγραφή</button></div>
 				</div>
-				<?php if ( $f['send_note'] ) : ?><p class="sef-note"><?php echo esc_html( $f['send_note'] ); ?></p><?php endif; ?>
+				<?php $atts = SEF_Forms::attachments( $f ); ?>
+				<?php if ( $atts ) : ?>
+				<div class="sef-note sef-att-list">
+					<p><b>Επισυνάψτε στο ίδιο μήνυμα:</b></p>
+					<ol>
+						<li><?php echo esc_html( mb_strtoupper( mb_substr( $what, 0, 1 ) ) . mb_substr( $what, 1 ) ); ?></li>
+						<?php foreach ( $atts as $a ) : ?><li><?php echo esc_html( $a['label'] . ( $a['req'] ? '' : ' (προαιρετικό)' ) ); ?></li><?php endforeach; ?>
+					</ol>
+					<p class="sef-small">Τα δικαιολογητικά μπορεί να είναι PDF ή φωτογραφία από το κινητό, αρκεί να διαβάζονται καθαρά.</p>
+				</div>
+				<?php elseif ( $f['send_note'] ) : ?><p class="sef-note"><?php echo esc_html( $f['send_note'] ); ?></p><?php endif; ?>
 				<p class="sef-p"><b>Νέο μήνυμα με έτοιμα παραλήπτη και θέμα:</b></p>
 				<div class="sef-actions sef-mail-actions">
 					<a class="sef-btn sef-btn-ghost sef-mail-btn" href="https://mail.google.com/mail/" target="_blank" rel="noopener noreferrer" data-sef-compose="gmail"><span class="sef-mail-ico sef-mail-gmail" aria-hidden="true">G</span> Gmail <span aria-hidden="true">↗</span></a>
 					<a class="sef-btn sef-btn-ghost sef-mail-btn" href="https://outlook.live.com/mail/" target="_blank" rel="noopener noreferrer" data-sef-compose="outlook"><span class="sef-mail-ico sef-mail-outlook" aria-hidden="true">O</span> Outlook / Hotmail <span aria-hidden="true">↗</span></a>
 					<a class="sef-btn sef-btn-ghost sef-mail-btn" href="mailto:<?php echo esc_attr( $to ); ?>" data-sef-compose="mailto"><span class="sef-mail-ico" aria-hidden="true">✉</span> Πρόγραμμα email συσκευής</a>
 				</div>
-				<p class="sef-muted sef-small">Επισυνάψτε στο μήνυμα το αρχείο από το gov.gr (συνήθως στις «Λήψεις»). Αν δεν ανοίξει τίποτα, χρησιμοποιήστε τα κουμπιά «Αντιγραφή» και γράψτε το μήνυμα στο email σας. Για άλλη υπηρεσία email (π.χ. sch.gr, Yahoo) ισχύει το ίδιο.</p>
+				<p class="sef-muted sef-small">Επισυνάψτε στο μήνυμα το αρχείο από το gov.gr (συνήθως στις «Λήψεις»)<?php echo $atts ? ' και τα δικαιολογητικά' : ''; ?>. Αν δεν ανοίξει τίποτα, χρησιμοποιήστε τα κουμπιά «Αντιγραφή» και γράψτε το μήνυμα στο email σας. Για άλλη υπηρεσία email (π.χ. sch.gr, Yahoo) ισχύει το ίδιο.</p>
 		<?php
 	}
 

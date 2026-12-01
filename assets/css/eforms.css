@@ -304,6 +304,18 @@
 .sef-app .sef-confirm input { width: 19px; height: 19px; flex: none; margin-top: 2px; accent-color: var(--sef-accent); }
 .sef-hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
 .sef-upload.is-sent { opacity: .85; }
+/* 0.9.14: δικαιολογητικά μαζί με το έντυπο */
+.sef-app .sef-att { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--sef-accent-line); border-radius: 12px; display: grid; gap: 10px; }
+.sef-app .sef-att legend { padding: 0 6px; font-weight: 700; font-size: 15.5px; }
+.sef-app .sef-att > p { margin: 0; }
+.sef-app .sef-drop-att { padding: 10px 14px; }
+.sef-drop-icon-att { width: 38px; height: 38px; background: var(--sef-accent); font-size: 22px; font-weight: 700; }
+.sef-app .sef-drop-att.has-file { border-style: solid; border-color: #1a7f37; }
+.sef-app .sef-drop-att.has-file .sef-drop-icon-att { background: #1a7f37; }
+.sef-opt { display: inline !important; font-weight: 400; }
+.sef-app .sef-att-list ol { margin: 6px 0 6px 1.4em; padding: 0; list-style: decimal; }
+.sef-app .sef-att-list li { display: list-item; margin: 2px 0; }
+.sef-att-list p { margin: 0; }
 
 /* ---------- Παράθυρο οδηγού ---------- */
 .sef-app dialog.sef-guide { width: min(980px, 96vw); max-width: none; max-height: 96vh; padding: 16px 16px 12px; border: 0; border-radius: 16px; background: #fff; color: #16202c; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); overflow: auto; }

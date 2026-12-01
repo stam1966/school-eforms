@@ -90,6 +90,78 @@ final class SEF_Ajax {
 		return true;
 	}
 
+	/**
+	 * Ελέγχει τα δικαιολογητικά του εντύπου (πεδία sef_att_<key>[]).
+	 * Επιστρέφει λίστα με key, label, n, ext, tmp, size· σε σφάλμα τερματίζει με μήνυμα.
+	 */
+	private static function collect_attachments( $form, $main_size ) {
+		$atts  = SEF_Forms::attachments( $form );
+		$out   = array();
+		$total = (int) $main_size;
+		$max   = SEF_Settings::max_upload_bytes();
+		$limit = SEF_Settings::max_total_bytes();
+		$sigs  = array( 'pdf' => '%PDF-', 'jpg' => "\xFF\xD8\xFF", 'jpeg' => "\xFF\xD8\xFF", 'png' => "\x89PNG" );
+		foreach ( $atts as $a ) {
+			$fld = 'sef_att_' . $a['key'];
+			$got = array();
+			if ( ! empty( $_FILES[ $fld ]['name'] ) && is_array( $_FILES[ $fld ]['name'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				foreach ( array_keys( $_FILES[ $fld ]['name'] ) as $i ) { // phpcs:ignore WordPress.Security.NonceVerification
+					if ( UPLOAD_ERR_NO_FILE === (int) $_FILES[ $fld ]['error'][ $i ] ) { // phpcs:ignore
+						continue;
+					}
+					$got[] = array(
+						'name'  => (string) $_FILES[ $fld ]['name'][ $i ], // phpcs:ignore
+						'tmp'   => (string) $_FILES[ $fld ]['tmp_name'][ $i ], // phpcs:ignore
+						'error' => (int) $_FILES[ $fld ]['error'][ $i ], // phpcs:ignore
+						'size'  => (int) $_FILES[ $fld ]['size'][ $i ], // phpcs:ignore
+					);
+				}
+			}
+			if ( ! $got ) {
+				if ( $a['req'] ) {
+					self::fail( 'Επισυνάψτε: ' . $a['label'] . '.' );
+				}
+				continue;
+			}
+			if ( count( $got ) > SEF_Forms::ATT_MAX_FILES ) {
+				self::fail( sprintf( 'Έως %d αρχεία για: %s.', SEF_Forms::ATT_MAX_FILES, $a['label'] ) );
+			}
+			$n = 0;
+			foreach ( $got as $g ) {
+				if ( UPLOAD_ERR_OK !== $g['error'] ) {
+					self::fail( $a['label'] . ': ' . self::upload_error_message( $g['error'] ) );
+				}
+				if ( $g['size'] < 100 || $g['size'] > $max || ! is_uploaded_file( $g['tmp'] ) ) {
+					self::fail( sprintf( '%s: το αρχείο είναι κενό ή ξεπερνά το όριο των %s.', $a['label'], size_format( $max ) ) );
+				}
+				$ext = strtolower( pathinfo( sanitize_file_name( $g['name'] ), PATHINFO_EXTENSION ) );
+				if ( ! isset( SEF_Forms::ATT_TYPES[ $ext ] ) ) {
+					self::fail( $a['label'] . ': επιτρέπονται μόνο PDF, JPG ή PNG.' );
+				}
+				$fh  = fopen( $g['tmp'], 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+				$sig = $fh ? fread( $fh, 5 ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions
+				if ( $fh ) {
+					fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+				}
+				if ( 0 !== strpos( $sig, $sigs[ $ext ] ) ) {
+					self::fail( $a['label'] . ': το αρχείο δεν είναι έγκυρο ' . strtoupper( 'jpeg' === $ext ? 'jpg' : $ext ) . '.' );
+				}
+				if ( class_exists( 'finfo' ) ) {
+					$mime = ( new finfo( FILEINFO_MIME_TYPE ) )->file( $g['tmp'] );
+					if ( SEF_Forms::ATT_TYPES[ $ext ] !== $mime ) {
+						self::fail( $a['label'] . ': ο τύπος του αρχείου δεν αναγνωρίζεται.' );
+					}
+				}
+				$total += $g['size'];
+				if ( $total > $limit ) {
+					self::fail( sprintf( 'Τα αρχεία ξεπερνούν συνολικά το όριο των %s. Μικρύνετε τις φωτογραφίες ή στείλτε με email.', size_format( $limit ) ) );
+				}
+				$out[] = array( 'key' => $a['key'], 'label' => $a['label'], 'n' => ++$n, 'ext' => 'jpeg' === $ext ? 'jpg' : $ext, 'tmp' => $g['tmp'], 'size' => $g['size'] );
+			}
+		}
+		return $out;
+	}
+
 	private static function upload_error_message( $code ) {
 		switch ( (int) $code ) {
 			case UPLOAD_ERR_INI_SIZE:
@@ -204,6 +276,9 @@ final class SEF_Ajax {
 			self::fail( 'Το αρχείο δεν φέρει ψηφιακή υπογραφή. Ανεβάστε το PDF που κατεβάσατε από το gov.gr μετά τη βεβαίωση, όχι το αρχικό.', 400, array( 'unsigned' => true ) );
 		}
 
+		// ---- Δικαιολογητικά (0.9.14): PDF/JPG/PNG, έλεγχος υπογραφής αρχείου και τύπου ----
+		$extra = self::collect_attachments( $form, $size );
+
 		// Προσωρινό αντίγραφο με σωστό όνομα: λειτουργεί σε όλες τις εκδόσεις WP.
 		$dir = trailingslashit( get_temp_dir() ) . 'sef-' . wp_generate_password( 16, false, false );
 		if ( ! wp_mkdir_p( $dir ) ) {
@@ -213,6 +288,19 @@ final class SEF_Ajax {
 		if ( ! copy( $file['tmp_name'], $attach ) ) {
 			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 			self::fail( 'Προσωρινό σφάλμα διακομιστή. Στείλτε το έγγραφο με email.', 500 );
+		}
+
+		$files = array( $attach );
+		$listed = array();
+		foreach ( $extra as $i => $x ) {
+			$dest = $dir . '/' . $form['file_slug'] . '-' . $x['key'] . '-' . ( $x['n'] ) . '.' . $x['ext'];
+			if ( ! copy( $x['tmp'], $dest ) ) {
+				array_map( 'wp_delete_file', $files );
+				@rmdir( $dir ); // phpcs:ignore
+				self::fail( 'Προσωρινό σφάλμα διακομιστή. Στείλτε το έγγραφο με email.', 500 );
+			}
+			$files[]  = $dest;
+			$listed[] = '  • ' . $x['label'] . ': ' . basename( $dest ) . ' (' . size_format( $x['size'] ) . ')';
 		}
 
 		$sig_line = 'off' === $policy ? ( 'required' !== $form['gov'] ? ( $signed ? "Ψηφιακή βεβαίωση gov.gr: υπάρχει (προαιρετική για αυτό το έντυπο).\n" : "Ψηφιακή βεβαίωση gov.gr: δεν απαιτείται για αυτό το έντυπο.\n" ) : '' ) : ( $signed
@@ -227,14 +315,17 @@ final class SEF_Ajax {
 		$body .= $code ? 'Κωδικός εγγράφου gov.gr (δηλώθηκε): ' . $code . "\n" : '';
 		$body .= 'Ημερομηνία παραλαβής: ' . wp_date( 'd/m/Y H:i' ) . "\n";
 		$body .= $sig_line;
+		$body .= $listed ? "\nΣυνημμένα δικαιολογητικά:\n" . implode( "\n", $listed ) . "\n" : '';
 		$body .= "\nΤο μήνυμα δεν αποτελεί πρωτοκόλληση. Η εφαρμογή δεν επαληθεύει την ταυτότητα του αποστολέα· για έλεγχο γνησιότητας χρησιμοποιήστε τον κωδικό του εγγράφου στην υπηρεσία επαλήθευσης του gov.gr.\n";
 		$body .= "Η απάντηση (Reply) πηγαίνει στο email του αποστολέα.\n\nSchool e-Forms " . SEF_VERSION . "\n";
 
 		$headers = array( 'Content-Type: text/plain; charset=UTF-8', 'Reply-To: ' . $email );
 		$prefix  = $signed || 'off' === $policy ? '' : '[ΧΩΡΙΣ ΥΠΟΓΡΑΦΗ] ';
-		$sent    = wp_mail( $s['school_email'], $prefix . '[e-Έντυπα] ' . $form['label'] . ' – ' . $subject, $body, $headers, array( $attach ) );
+		$sent    = wp_mail( $s['school_email'], $prefix . '[e-Έντυπα] ' . $form['label'] . ' – ' . $subject, $body, $headers, $files );
 
-		@unlink( $attach ); // phpcs:ignore
+		foreach ( $files as $f_tmp ) {
+			@unlink( $f_tmp ); // phpcs:ignore
+		}
 		@rmdir( $dir ); // phpcs:ignore
 
 		if ( ! $sent ) {

@@ -354,6 +354,9 @@ final class SEF_Forms {
 				'gov_note'        => '',
 				'paper_note'      => '',  // εναλλακτική: κατάθεση αυτοπροσώπως (χωρίς gov.gr)  // ρητή υπενθύμιση gov.gr (βήματα 3–4) και αυστηρός έλεγχος αρχείου
 				'send_note'       => '',
+				// 0.9.14: δικαιολογητικά που στέλνονται μαζί με το έντυπο (π.χ. λογαριασμός ΔΕΚΟ).
+				// Λίστα: array( 'key' => 'proof', 'label' => '…', 'req' => true ). Δείτε SEF_Forms::attachments().
+				'attachments'     => array(),
 				'template'        => '',
 				'source'          => 'builtin',
 				'url'             => '',
@@ -390,6 +393,23 @@ final class SEF_Forms {
 
 	public static function resolve_id( $id ) {
 		return isset( self::ALIASES[ $id ] ) ? self::ALIASES[ $id ] : $id;
+	}
+
+	/** Μέγιστος αριθμός αρχείων ανά δικαιολογητικό και επιτρεπόμενοι τύποι (0.9.14). */
+	const ATT_MAX_FILES = 4;
+	const ATT_TYPES     = array( 'pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png' );
+
+	/** Καθαρή λίστα δικαιολογητικών ενός εντύπου: key (a-z0-9_), label, req. */
+	public static function attachments( $def ) {
+		$out = array();
+		foreach ( (array) ( $def['attachments'] ?? array() ) as $a ) {
+			$key = isset( $a['key'] ) ? preg_replace( '/[^a-z0-9_]/', '', strtolower( (string) $a['key'] ) ) : '';
+			if ( '' === $key || isset( $out[ $key ] ) || empty( $a['label'] ) ) {
+				continue;
+			}
+			$out[ $key ] = array( 'key' => $key, 'label' => (string) $a['label'], 'req' => ! empty( $a['req'] ) );
+		}
+		return array_values( $out );
 	}
 
 	/** Έντυπα που εμφανίζονται: ενεργά και για τη βαθμίδα του σχολείου. */

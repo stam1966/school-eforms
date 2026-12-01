@@ -914,6 +914,16 @@ final class SEF_Settings {
 		return $wp > 0 ? min( $cfg, $wp ) : $cfg;
 	}
 
+	/** Συνολικό όριο μιας αποστολής (έντυπο + δικαιολογητικά): έως 20 MB για να περνά από τους διακομιστές email (0.9.14). */
+	public static function max_total_bytes() {
+		$tot  = 20 * MB_IN_BYTES;
+		$post = function_exists( 'wp_convert_hr_to_bytes' ) ? (int) wp_convert_hr_to_bytes( (string) ini_get( 'post_max_size' ) ) : 0;
+		if ( $post > 0 ) {
+			$tot = min( $tot, $post - 256 * KB_IN_BYTES );
+		}
+		return max( self::max_upload_bytes(), $tot );
+	}
+
 	public static function can_upload() {
 		$s = self::get();
 		return '1' === $s['upload_enabled'] && is_email( $s['school_email'] ) && ! empty( $s['privacy_url'] );

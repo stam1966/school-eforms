@@ -886,8 +886,41 @@
         challengeLoaded = true;
       }).catch(function () { q.textContent = 'Η αποστολή δεν είναι διαθέσιμη αυτή τη στιγμή — στείλτε με email.'; });
     }
+    /* 0.9.14: δικαιολογητικά μαζί με το έντυπο (PDF/JPG/PNG). */
+    var attOk = /\.(pdf|jpe?g|png)$/i;
+    function attInputs() { return upload ? Array.prototype.slice.call(upload.querySelectorAll('[data-sef-att]')) : []; }
+    function checkAtt() {
+      var total = checkedFile ? checkedFile.size : 0, err = null;
+      attInputs().some(function (inp) {
+        var files = Array.prototype.slice.call(inp.files || []), lbl = inp.getAttribute('data-label');
+        if (!files.length) { if (inp.getAttribute('data-req')) { err = { msg: 'Επισυνάψτε: ' + lbl + '.', el: inp }; } return !!err; }
+        if (files.length > cfg.attMax) { err = { msg: 'Έως ' + cfg.attMax + ' αρχεία για: ' + lbl + '.', el: inp }; return true; }
+        files.some(function (f) {
+          if (!attOk.test(f.name)) { err = { msg: lbl + ': επιτρέπονται μόνο PDF, JPG ή PNG (' + f.name + ').', el: inp }; return true; }
+          if (f.size > cfg.maxBytes) { err = { msg: lbl + ': το «' + f.name + '» (' + sizeText(f.size) + ') ξεπερνά το όριο των ' + sizeText(cfg.maxBytes) + '.', el: inp }; return true; }
+          total += f.size; return false;
+        });
+        return !!err;
+      });
+      if (!err && total > cfg.maxTotal) { err = { msg: 'Τα αρχεία μαζί (' + sizeText(total) + ') ξεπερνούν το όριο των ' + sizeText(cfg.maxTotal) + '. Μικρύνετε τις φωτογραφίες ή στείλτε με email.', el: null }; }
+      return err;
+    }
+    function setupAtt() {
+      attInputs().forEach(function (inp) {
+        var out = inp.closest('.sef-drop').querySelector('[data-sef-att-name]');
+        var drop = inp.closest('.sef-drop');
+        inp.addEventListener('change', function () {
+          var files = Array.prototype.slice.call(inp.files || []);
+          out.textContent = files.length ? files.map(function (f) { return f.name + ' (' + sizeText(f.size) + ')'; }).join(', ') : 'Δεν έχει επιλεγεί αρχείο';
+          drop.classList.toggle('has-file', files.length > 0);
+        });
+        ['dragenter', 'dragover'].forEach(function (ev) { inp.addEventListener(ev, function () { drop.classList.add('is-over'); }); });
+        ['dragleave', 'drop'].forEach(function (ev) { inp.addEventListener(ev, function () { drop.classList.remove('is-over'); }); });
+      });
+    }
     function setupUpload() {
       if (!upload) { return; }
+      setupAtt();
       var st = upload.querySelector('[data-sef-send-status]');
       var subj = upload.querySelector('[data-sef-subject-input]');
       subj.addEventListener('input', function () { subj.setAttribute('data-touched', '1'); });
@@ -895,6 +928,8 @@
         e.preventDefault();
         if (!checkedFile) { status(st, 'Επιλέξτε πρώτα το αρχείο από το gov.gr στον «Έλεγχο αρχείου».', 'err'); scrollTo(checker, 'center'); return; }
         if (!upload.reportValidity()) { return; }
+        var attErr = checkAtt();
+        if (attErr) { status(st, attErr.msg, 'err'); if (attErr.el) { attErr.el.focus(); } return; }
         var fd = new FormData(upload);
         fd.append('sef_pdf', checkedFile, checkedFile.name);
         if (fcfg.healthBy && field(fcfg.healthBy)) { fd.append('sef_kind', field(fcfg.healthBy).value); } // ο διακομιστής απορρίπτει είδος «για λόγους υγείας»
