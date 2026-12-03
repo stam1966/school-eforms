@@ -54,6 +54,7 @@ final class SEF_Settings {
 			'docs'              => array(),
 			'leave_types'       => self::default_leave_types(),
 			'local_holidays'    => '',
+			'activities'        => array(),    // 0.9.15: δράσεις/εκδρομές για «Συμμετοχή σε δράση» και «Πολυήμερη εκδρομή»
 			'absence_cases'     => self::default_absence_cases(),
 			'request_topics'    => self::default_request_topics(),
 			// Εποχικά έντυπα (βήμα 3): ζώνες Ολοήμερου και ξένες γλώσσες, μία ανά γραμμή.
@@ -256,6 +257,103 @@ final class SEF_Settings {
 				'enabled' => ! empty( $row['enabled'] ) ? '1' : '0',
 			);
 		}
+		return $out;
+	}
+
+	/* ---------------- Δράσεις & εκδρομές (0.9.15) ---------------- */
+
+	const ACT_MAX = 60;
+
+	/** Είδη δράσης → έντυπο που τη χρησιμοποιεί. */
+	public static function activity_kinds() {
+		return array(
+			'day'   => array( 'label' => 'Δράση / επίσκεψη (μίας ημέρας)', 'form' => 'participation' ),
+			'multi' => array( 'label' => 'Πολυήμερη εκδρομή', 'form' => 'trip_multi' ),
+		);
+	}
+
+	/** Κόστος για εμφάνιση: «8» → «8 €», κενό → «χωρίς κόστος». */
+	public static function activity_cost_text( $cost ) {
+		$cost = trim( (string) $cost );
+		if ( '' === $cost ) {
+			return 'χωρίς κόστος';
+		}
+		return preg_match( '/^\d+(?:[.,]\d{1,2})?$/', $cost ) ? str_replace( '.', ',', $cost ) . ' €' : $cost;
+	}
+
+	/** Τελευταία ημέρα που η δράση φαίνεται στους γονείς (Y-m-d). */
+	public static function activity_until( $a ) {
+		return ! empty( $a['until'] ) ? $a['until'] : $a['from'];
+	}
+
+	/**
+	 * Δράσεις. $kind: 'day' | 'multi' | '' (όλες). $active: μόνο ενεργές και όχι ληγμένες.
+	 */
+	public static function activities( $kind = '', $active = true ) {
+		$today = function_exists( 'wp_date' ) ? wp_date( 'Y-m-d' ) : gmdate( 'Y-m-d' );
+		$out   = array();
+		foreach ( (array) self::get()['activities'] as $a ) {
+			if ( ! is_array( $a ) || empty( $a['id'] ) || ( $kind && $kind !== $a['kind'] ) ) {
+				continue;
+			}
+			if ( $active && ( '1' !== $a['enabled'] || self::activity_until( $a ) < $today ) ) {
+				continue;
+			}
+			$out[ $a['id'] ] = $a;
+		}
+		if ( $active ) {
+			uasort( $out, function ( $x, $y ) { return strcmp( $x['from'], $y['from'] ); } );
+		}
+		return $out;
+	}
+
+	private static function ymd( $v ) {
+		$v = trim( (string) $v );
+		return preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m ) && checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ? $v : '';
+	}
+
+	private static function sanitize_activities( $rows ) {
+		$out  = array();
+		$seen = array();
+		$bad  = 0;
+		foreach ( (array) $rows as $row ) {
+			if ( ! is_array( $row ) || count( $out ) >= self::ACT_MAX ) {
+				continue;
+			}
+			$title = isset( $row['title'] ) ? mb_substr( sanitize_text_field( $row['title'] ), 0, 150 ) : '';
+			$from  = self::ymd( isset( $row['from'] ) ? $row['from'] : '' );
+			if ( '' === $title && '' === $from ) {
+				continue; // κενή γραμμή
+			}
+			$kind = isset( $row['kind'] ) && array_key_exists( $row['kind'], self::activity_kinds() ) ? $row['kind'] : 'day';
+			$to   = 'multi' === $kind ? self::ymd( isset( $row['to'] ) ? $row['to'] : '' ) : '';
+			$ok   = '' !== $title && '' !== $from && ( 'multi' !== $kind || ( '' !== $to && $to >= $from ) );
+			if ( ! $ok ) {
+				$bad++; // κρατιέται ανενεργή, για να μη χαθεί ό,τι γράφτηκε
+			}
+			$id = isset( $row['id'] ) ? sanitize_key( $row['id'] ) : '';
+			if ( '' === $id || isset( $seen[ $id ] ) ) {
+				$id = 'd' . substr( md5( $title . $from . microtime() . count( $out ) ), 0, 7 );
+			}
+			$seen[ $id ] = true;
+			$until       = self::ymd( isset( $row['until'] ) ? $row['until'] : '' );
+			$out[]       = array(
+				'id'      => $id,
+				'kind'    => $kind,
+				'enabled' => $ok && ! empty( $row['enabled'] ) ? '1' : '0',
+				'title'   => '' !== $title ? $title : '(χωρίς τίτλο)',
+				'place'   => isset( $row['place'] ) ? mb_substr( sanitize_text_field( $row['place'] ), 0, 150 ) : '',
+				'from'    => $from,
+				'to'      => $to,
+				'cost'    => isset( $row['cost'] ) ? mb_substr( sanitize_text_field( $row['cost'] ), 0, 60 ) : '',
+				'classes' => isset( $row['classes'] ) ? mb_substr( sanitize_text_field( $row['classes'] ), 0, 60 ) : '',
+				'until'   => $until && $until < $from ? $until : '', // προθεσμία: έως την αναχώρηση
+			);
+		}
+		if ( $bad ) {
+			add_settings_error( self::OPTION, 'sef_act', ( 1 === $bad ? 'Δράσεις & εκδρομές: 1 γραμμή με ελλείψεις αποθηκεύτηκε ανενεργή.' : sprintf( 'Δράσεις & εκδρομές: %d γραμμές με ελλείψεις αποθηκεύτηκαν ανενεργές.', $bad ) ) . ' Κάθε δράση χρειάζεται τίτλο και ημερομηνία· οι πολυήμερες και ημερομηνία επιστροφής, όχι πριν από την αναχώρηση.', 'warning' );
+		}
+		usort( $out, function ( $x, $y ) { return strcmp( $y['from'], $x['from'] ); } ); // νεότερες πρώτες (χωρίς ημερομηνία στο τέλος)
 		return $out;
 	}
 
@@ -1139,6 +1237,12 @@ final class SEF_Settings {
 			$lh[] = sprintf( '%02d/%02d', $h['d'], $h['m'] ) . ( $h['y'] ? '/' . $h['y'] : '' ) . ( '' !== $h['label'] ? ' ' . $h['label'] : '' );
 		}
 		$out['local_holidays'] = implode( "\n", $lh );
+		if ( ! empty( $in['activities_present'] ) ) {
+			$out['activities'] = self::sanitize_activities( isset( $in['activities'] ) ? $in['activities'] : array() );
+		} else {
+			$prev              = get_option( self::OPTION );
+			$out['activities'] = is_array( $prev ) && isset( $prev['activities'] ) && is_array( $prev['activities'] ) ? $prev['activities'] : array();
+		}
 		$out['request_topics'] = ! empty( $in['topics_reset'] ) || ! isset( $in['request_topics'] ) ? self::default_request_topics() : self::sanitize_request_topics( $in['request_topics'] );
 		$out['absence_cases'] = ! empty( $in['absence_reset'] ) || ! isset( $in['absence_cases'] ) ? self::default_absence_cases() : self::sanitize_absence_cases( $in['absence_cases'] );
 		if ( ! $out['absence_cases'] ) {

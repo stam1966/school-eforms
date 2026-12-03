@@ -357,6 +357,7 @@ final class SEF_Forms {
 				// 0.9.14: δικαιολογητικά που στέλνονται μαζί με το έντυπο (π.χ. λογαριασμός ΔΕΚΟ).
 				// Λίστα: array( 'key' => 'proof', 'label' => '…', 'req' => true ). Δείτε SEF_Forms::attachments().
 				'attachments'     => array(),
+				'activity_kind'   => '',      // 0.9.15: day | multi → λίστα δράσεων στο έντυπο
 				'template'        => '',
 				'source'          => 'builtin',
 				'url'             => '',

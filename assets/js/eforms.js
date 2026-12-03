@@ -272,7 +272,7 @@
       Array.prototype.forEach.call(clone.querySelectorAll('[data-weekday]'), function (n) { n.textContent = 'την ………………'; });
       Array.prototype.forEach.call(clone.querySelectorAll('[data-plural]'), function (n) { n.textContent = n.getAttribute('data-many'); });
     }
-    Array.prototype.forEach.call(clone.querySelectorAll('.sef-err, [data-sef-live]'), function (n) { n.remove(); });
+    Array.prototype.forEach.call(clone.querySelectorAll('.sef-err, [data-sef-live], [data-sef-noexport]'), function (n) { n.remove(); });
     Array.prototype.forEach.call(clone.querySelectorAll('.is-bad-group'), function (n) { n.classList.remove('is-bad-group'); });
     Array.prototype.forEach.call(clone.querySelectorAll('label[for]'), function (l) { l.removeAttribute('for'); });
     Array.prototype.forEach.call(clone.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
@@ -1052,6 +1052,36 @@
       upBox.hidden = h; mailBox.hidden = !h;
     }
     if (hbSel) { hbSel.addEventListener('change', healthSend); healthSend(); }
+
+    /* 0.9.15: δράση από τη λίστα του σχολείου → συμπλήρωση και κλείδωμα των στοιχείων της */
+    var actSel = sheet ? sheet.querySelector('select[data-sef-activity]') : null;
+    var ACT_MAP = { activity: 'title', activity_place: 'place', activity_date: 'from', activity_date_to: 'to', activity_cost: 'cost' };
+    function applyActivity() {
+      var op = actSel.options[actSel.selectedIndex];
+      var on = !!(op && actSel.value && actSel.value !== 'other');
+      Object.keys(ACT_MAP).forEach(function (name) {
+        var el = field(name);
+        if (!el || !el.tagName) { return; }
+        var was = el.hasAttribute('data-sef-locked');
+        if (on) {
+          var v = op.getAttribute('data-' + ACT_MAP[name]) || '';
+          el.value = v;
+          el.readOnly = true;
+          el.setAttribute('data-sef-locked', '1');
+          el.setAttribute('aria-readonly', 'true');
+          el.setAttribute('data-blank-text', el.type === 'date' ? fmtDate(v) : v);
+        } else {
+          el.readOnly = false;
+          el.removeAttribute('data-sef-locked');
+          el.removeAttribute('aria-readonly');
+          el.removeAttribute('data-blank-text');
+          if (was) { el.value = ''; }
+        }
+        if (on || was) { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+      });
+      if (actSel.value === 'other') { var f = field('activity'); if (f && f.focus) { f.focus(); } }
+    }
+    if (actSel) { actSel.addEventListener('change', applyActivity); if (actSel.value) { applyActivity(); } }
     if (sheet) { refreshFill(); }
     refreshSubject();
     setDone(0, true);
@@ -1178,7 +1208,9 @@
 
     if (cfg.single) {
       var only = Object.keys(views)[0];
-      if (only) { show(only, false, null); }
+      // 0.9.15: και εδώ ισχύουν οι προεπιλογές του συνδέσμου (#sef/<έντυπο>?drasi=…)
+      var sm = /^#sef\/([a-z0-9_\-]+)\?(.*)/i.exec(location.hash);
+      if (only) { show(only, false, sm && sm[1].toLowerCase() === only ? parseQuery(sm[2]) : null); }
     } else {
       route(false);
     }

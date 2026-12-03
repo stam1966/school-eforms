@@ -305,6 +305,50 @@ final class SEF_Admin {
 		<?php
 	}
 
+	/** Γραμμή του πίνακα «Δράσεις & εκδρομές» (0.9.15). */
+	private static function activity_row( $i, $row, $base_url ) {
+		$row   = array_merge( array( 'id' => '', 'kind' => 'day', 'enabled' => '1', 'title' => '', 'place' => '', 'from' => '', 'to' => '', 'cost' => '', 'classes' => '', 'until' => '' ), (array) $row );
+		$base  = SEF_Settings::OPTION . '[activities][' . $i . ']';
+		$kinds = SEF_Settings::activity_kinds();
+		$today = wp_date( 'Y-m-d' );
+		$past  = $row['from'] && SEF_Settings::activity_until( $row ) < $today;
+		$link  = '';
+		if ( $row['id'] ) {
+			$link = $base_url . '#sef/' . $kinds[ $row['kind'] ]['form'] . '?drasi=' . $row['id'];
+		}
+		?>
+		<tr data-sef-act-row class="<?php echo $past ? 'is-past' : ''; ?>">
+			<td class="col-on"><input type="hidden" data-sef-act-id name="<?php echo esc_attr( $base . '[id]' ); ?>" value="<?php echo esc_attr( $row['id'] ); ?>"><label class="sef-toggle"><input type="checkbox" name="<?php echo esc_attr( $base . '[enabled]' ); ?>" value="1" <?php checked( '1', $row['enabled'] ); ?>><span class="screen-reader-text">Ενεργή</span></label></td>
+			<td>
+				<select name="<?php echo esc_attr( $base . '[kind]' ); ?>" aria-label="Είδος" data-sef-act-kind>
+					<?php foreach ( $kinds as $k => $kd ) : ?><option value="<?php echo esc_attr( $k ); ?>" <?php selected( $row['kind'], $k ); ?>><?php echo esc_html( $kd['label'] ); ?></option><?php endforeach; ?>
+				</select>
+				<input type="text" class="widefat" name="<?php echo esc_attr( $base . '[title]' ); ?>" value="<?php echo esc_attr( $row['title'] ); ?>" maxlength="150" aria-label="Τίτλος δράσης ή εκδρομής" placeholder="τίτλος, π.χ. Επίσκεψη στο Αρχαιολογικό Μουσείο">
+				<input type="text" class="widefat" name="<?php echo esc_attr( $base . '[place]' ); ?>" value="<?php echo esc_attr( $row['place'] ); ?>" maxlength="150" aria-label="Τόπος ή προορισμός" placeholder="τόπος / προορισμός">
+			</td>
+			<td class="col-dates">
+				<label><span>Ημερομηνία</span><input type="date" name="<?php echo esc_attr( $base . '[from]' ); ?>" value="<?php echo esc_attr( $row['from'] ); ?>"></label>
+				<label data-sef-act-to<?php echo 'multi' === $row['kind'] ? '' : ' hidden'; ?>><span>Επιστροφή</span><input type="date" name="<?php echo esc_attr( $base . '[to]' ); ?>" value="<?php echo esc_attr( $row['to'] ); ?>"></label>
+				<label><span>Δηλώσεις έως</span><input type="date" name="<?php echo esc_attr( $base . '[until]' ); ?>" value="<?php echo esc_attr( $row['until'] ); ?>" title="Κενό = έως την ημέρα της δράσης"></label>
+			</td>
+			<td>
+				<input type="text" class="widefat" name="<?php echo esc_attr( $base . '[cost]' ); ?>" value="<?php echo esc_attr( $row['cost'] ); ?>" maxlength="60" aria-label="Κόστος ανά μαθητή" placeholder="κόστος, π.χ. 8 (κενό = χωρίς κόστος)">
+				<input type="text" class="widefat" name="<?php echo esc_attr( $base . '[classes]' ); ?>" value="<?php echo esc_attr( $row['classes'] ); ?>" maxlength="60" aria-label="Τάξεις ή τμήματα" placeholder="τάξεις/τμήματα, π.χ. Ε΄ και ΣΤ΄">
+			</td>
+			<td class="col-act">
+				<?php if ( $link ) : ?>
+					<button type="button" class="button button-small" data-sef-act-link="<?php echo esc_attr( $link ); ?>">Αντιγραφή συνδέσμου</button>
+					<?php if ( $past ) : ?><span class="sef-act-state">έληξε</span><?php endif; ?>
+				<?php else : ?>
+					<span class="description">ο σύνδεσμος δίνεται μετά την αποθήκευση</span>
+				<?php endif; ?>
+				<button type="button" class="button button-small" data-sef-act-copy>Αντιγραφή δράσης</button>
+				<button type="button" class="button-link-delete" data-sef-act-del aria-label="Διαγραφή">✕</button>
+			</td>
+		</tr>
+		<?php
+	}
+
 	/** Γραμμή του πίνακα «Είδη άδειας». */
 	private static function leave_row( $i, $row ) {
 		$row  = array_merge( array( 'id' => '', 'label' => '', 'gen' => '', 'health' => '0', 'reasons' => '0', 'describe' => '0', 'docs' => '', 'enabled' => '1' ), (array) $row );
@@ -346,6 +390,7 @@ final class SEF_Admin {
 			'topics'   => 'Θέματα αιτήσεων',
 			'absences' => 'Περιπτώσεις απουσιών',
 			'leaves' => 'Άδειες εκπαιδευτικών',
+			'activities' => 'Δράσεις & εκδρομές',
 			'help'   => 'Οδηγίες',
 		);
 		$issues = array();
@@ -837,6 +882,44 @@ final class SEF_Admin {
 					<p>Στις άδειες που μετρούν σε εργάσιμες δεν υπολογίζονται, εκτός από το Σαββατοκύριακο: οι διακοπές Χριστουγέννων (24/12–7/1) και Πάσχα (Μεγάλη Δευτέρα έως Κυριακή του Θωμά), η Καθαρά Δευτέρα, η 25η Μαρτίου, η 1η Μαΐου, η 28η Οκτωβρίου και του Αγίου Πνεύματος (η 30ή Ιανουαρίου μετρά ως εργάσιμη). Οι κινητές υπολογίζονται κάθε χρόνο από την ημερομηνία του Πάσχα.</p>
 					<table class="form-table" role="presentation"><tr><th scope="row"><label for="sef-local_holidays">Τοπικές αργίες</label></th><td><textarea id="sef-local_holidays" class="large-text" rows="3" name="<?php echo self::name( 'local_holidays' ); // phpcs:ignore ?>" placeholder="π.χ. 23/04 Πολιούχος"><?php echo esc_textarea( $s['local_holidays'] ); ?></textarea><p class="description">Μία ανά γραμμή: <code>ηη/μμ</code> για κάθε χρόνο ή <code>ηη/μμ/εεεε</code> για μία φορά, προαιρετικά με όνομα (π.χ. <code>23/04 Πολιούχος</code>). Αν πέφτει σε εργάσιμη μέσα στην άδεια, δεν υπολογίζεται. Έως 20 γραμμές.</p></td></tr></table>
 					<p class="description">Σύνδεσμος που ανοίγει την αίτηση με έτοιμο είδος: η σελίδα των εντύπων με <code>#sef/teacher_leave?leave_type=sick</code> (ο κωδικός του είδους φαίνεται στη διεύθυνση όταν το επιλέξετε· της αναρρωτικής είναι <code>sick</code>). Οι άδειες που χορηγεί η Διεύθυνση (κύησης, λοχείας, ανατροφής, άνευ αποδοχών κ.ά.) δεν μπαίνουν εδώ: προσθέστε τα υποδείγματά τους ως αρχεία στην καρτέλα «Έγγραφα για εκτύπωση &amp; σύνδεσμοι», με ομάδα «Εκπαιδευτικοί». Κατατίθενται κι αυτά στο σχολείο.</p>
+				</section>
+
+				<section class="sef-panel" data-sef-panel="activities"<?php echo 'activities' === $tab ? '' : ' hidden'; ?>>
+					<?php
+					$act_url   = SEF_Promo::forms_url();
+					$act_forms = SEF_Forms::all();
+					?>
+					<p>Οι δράσεις, επισκέψεις και εκδρομές για τις οποίες ζητάτε δήλωση από τους γονείς. Για κάθε μία η <b>«Συμμετοχή σε δράση ή εκδρομή»</b> (μίας ημέρας) ή η <b>«Πολυήμερη εκδρομή»</b> βγαίνει με <b>συμπληρωμένα και κλειδωμένα</b> τίτλο, τόπο, ημερομηνίες και κόστος· ο γονέας γράφει μόνο τα στοιχεία του και «συναινώ / δεν συναινώ».</p>
+					<ul class="sef-modes-help">
+						<li><b>Αντιγραφή συνδέσμου:</b> τον βάζετε στο email ενημέρωσης· ανοίγει το έντυπο με τη δράση ήδη επιλεγμένη. Όσοι μπουν στο έντυπο χωρίς σύνδεσμο τη διαλέγουν από λίστα.</li>
+						<li><b>Αντιγραφή δράσης:</b> νέα γραμμή με τα ίδια στοιχεία, π.χ. η ίδια επίσκεψη για άλλο τμήμα ή άλλη μέρα. Κάθε δράση έχει δικό της σύνδεσμο, οπότε δύο-τρεις ταυτόχρονες δεν μπερδεύονται.</li>
+						<li><b>Δηλώσεις έως:</b> τελευταία ημέρα που φαίνεται η δράση στους γονείς (κενό = έως την ημέρα της δράσης). Μετά κρύβεται μόνη της· εδώ μένει (αχνή) για να την αντιγράψετε ξανά.</li>
+						<li><b>Κόστος:</b> σκέτος αριθμός γίνεται «8 €»· κενό = «χωρίς κόστος».</li>
+						<li>Το θέμα του email περιέχει τον τίτλο της δράσης, ώστε οι δηλώσεις να ξεχωρίζουν στα εισερχόμενα.</li>
+					</ul>
+					<?php
+					foreach ( array( 'participation', 'trip_multi' ) as $af ) {
+						if ( isset( $act_forms[ $af ] ) && ! SEF_Settings::form( $af, $act_forms[ $af ] )['enabled'] ) {
+							echo '<p class="sef-act-off">Το έντυπο «' . esc_html( $act_forms[ $af ]['label'] ) . '» δεν είναι ενεργό· ενεργοποιήστε το στην καρτέλα «Έντυπα» για να φαίνονται οι δράσεις του.</p>';
+						}
+					}
+					if ( ! $act_url ) {
+						echo '<p class="sef-act-off">Δεν βρέθηκε η σελίδα με το <code>[school_eforms]</code>· ορίστε τη στην καρτέλα «Εμφάνιση» για να δίνονται πλήρεις σύνδεσμοι.</p>';
+					}
+					?>
+					<input type="hidden" name="<?php echo self::name( 'activities_present' ); // phpcs:ignore ?>" value="1">
+					<table class="widefat sef-leaves-table sef-act-table" data-sef-acts>
+						<thead><tr><th class="col-on">Ενεργή</th><th>Είδος · τίτλος · τόπος</th><th class="col-dates">Ημερομηνίες</th><th>Κόστος · τάξεις</th><th class="col-act"></th></tr></thead>
+						<tbody>
+							<?php
+							foreach ( array_values( (array) $s['activities'] ) as $i => $row ) {
+								self::activity_row( $i, $row, $act_url );
+							}
+							?>
+						</tbody>
+					</table>
+					<template data-sef-act-template><?php self::activity_row( '__i__', array(), $act_url ); ?></template>
+					<p class="sef-links-actions"><button type="button" class="button" data-sef-act-add>+ Νέα δράση</button></p>
 				</section>
 
 				<div class="sef-submit" data-sef-submit<?php echo 'help' === $tab ? ' hidden' : ''; ?>><?php submit_button( 'Αποθήκευση ρυθμίσεων', 'primary', 'submit', false ); ?></div>

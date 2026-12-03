@@ -409,3 +409,9 @@
 .sef-file-go { flex: none; font-size: 20px; font-weight: 800; color: var(--sef-accent-text); }
 .sef-cat-students { --c: #7c3aed; }
 .sef-app[data-sef-theme="dark"] .sef-cat-students { --c: #b794f6; }
+/* 0.9.15: δράσεις & εκδρομές */
+.sef-app .sef-act-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid #b9cde6; border-radius: 10px; background: #eef4fb; color: #1b1b1b; }
+.sef-app .sef-act-pick label { font-weight: 700; }
+.sef-app .sef-act-pick select { flex: 1 1 260px; min-width: 0; max-width: 100%; }
+.sef-app .sef-act-help { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: #555; }
+.sef-app .sef-sheet input[data-sef-locked] { background: transparent; border-color: transparent; color: inherit; cursor: default; box-shadow: none; font-weight: 600; }

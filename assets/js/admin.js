@@ -105,6 +105,39 @@
       $('[data-sef-panel="leaves"] [data-sef-leaves] tbody').append($row);
       $row.find('input[type="text"]').first().trigger('focus');
     });
+    // 0.9.15: Δράσεις & εκδρομές — νέα, αντιγραφή, διαγραφή, σύνδεσμος
+    var $acts = $('[data-sef-acts] tbody');
+    var actTpl = $('[data-sef-act-template]').html() || '';
+    function actKind($r) { $r.find('[data-sef-act-to]').prop('hidden', $r.find('[data-sef-act-kind]').val() !== 'multi'); }
+    $('[data-sef-act-add]').on('click', function () {
+      var $row = $(actTpl.replace(/__i__/g, 'n' + (counter++)));
+      $acts.prepend($row);
+      $row.find('input[type=text]').first().trigger('focus');
+    });
+    $acts.on('change', '[data-sef-act-kind]', function () { actKind($(this).closest('tr')); });
+    $acts.on('click', '[data-sef-act-del]', function () { $(this).closest('tr').remove(); });
+    $acts.on('click', '[data-sef-act-copy]', function () {
+      var $src = $(this).closest('tr');
+      var key = 'n' + (counter++);
+      var $row = $(actTpl.replace(/__i__/g, key));
+      $src.find('input, select').each(function () {
+        var m = /\[activities\]\[[^\]]+\]\[([a-z]+)\]$/.exec(this.name || '');
+        if (!m || m[1] === 'id') { return; }
+        var $dst = $row.find('[name$="[' + m[1] + ']"]');
+        if (this.type === 'checkbox') { $dst.prop('checked', this.checked); } else { $dst.val($(this).val()); }
+      });
+      var $t = $row.find('[name$="[title]"]'); $t.val(($t.val() || '') + ' (αντίγραφο)');
+      actKind($row);
+      $src.after($row);
+      $t.trigger('focus').trigger('select');
+    });
+    $acts.on('click', '[data-sef-act-link]', function () {
+      var btn = this, url = $(this).attr('data-sef-act-link'), old = btn.textContent;
+      var done = function (ok) { btn.textContent = ok ? 'Αντιγράφηκε ✓' : url; setTimeout(function () { btn.textContent = old; }, ok ? 2000 : 8000); };
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); }); }
+      else { window.prompt('Αντιγράψτε τον σύνδεσμο:', url); }
+    });
+
     $leaves.on('click', '[data-sef-leave-del]', function () { $(this).closest('tr').remove(); });
     $leaves.on('click', '[data-sef-up]', function () { var $r = $(this).closest('tr'); $r.prev().before($r); });
     $leaves.on('click', '[data-sef-down]', function () { var $r = $(this).closest('tr'); $r.next().after($r); });

@@ -194,6 +194,50 @@ final class SEF_Template {
 		echo '<label class="' . esc_attr( $class ) . '" for="' . esc_attr( $this->id( $name ) ) . '"><span>' . wp_kses( $text, array( 'sup' => array(), 'b' => array() ) ) . '</span></label>';
 	}
 
+	/* ---------------- Δράσεις & εκδρομές (0.9.15) ---------------- */
+
+	/**
+	 * Επιλογή δράσης από όσες όρισε το σχολείο (καρτέλα «Δράσεις & εκδρομές»).
+	 * Η επιλογή συμπληρώνει και κλειδώνει τα πεδία activity, activity_place, activity_date(_to), activity_cost.
+	 * Δεν τυπώνεται στο PDF. Χωρίς ενεργές δράσεις δεν εμφανίζεται και ο γονέας γράφει ελεύθερα.
+	 */
+	public function activity_picker( $kind ) {
+		$acts = SEF_Settings::activities( $kind );
+		if ( ! $acts ) {
+			return;
+		}
+		$opts = array();
+		$data = array();
+		foreach ( $acts as $id => $a ) {
+			$when = self::dmy( $a['from'] ) . ( $a['to'] ? '–' . self::dmy( $a['to'] ) : '' );
+			$opts[ $id ] = $a['title'] . ' · ' . $when . ( $a['classes'] ? ' · ' . $a['classes'] : '' );
+			$data[ $id ] = array(
+				'title' => $a['title'],
+				'place' => $a['place'],
+				'from'  => $a['from'],
+				'to'    => $a['to'],
+				'cost'  => SEF_Settings::activity_cost_text( $a['cost'] ),
+			);
+		}
+		$opts['other'] = 'multi' === $kind ? 'Άλλη εκδρομή (τη γράφω εγώ)' : 'Άλλη δράση (τη γράφω εγώ)';
+		?>
+		<div class="sef-act-pick" data-sef-noexport>
+			<?php $this->label( 'drasi', 'multi' === $kind ? 'Εκδρομή:' : 'Δράση:', 'sef-act-lab' ); ?>
+			<?php $this->sel( 'drasi', $opts, array( 'req' => 1, 'empty' => '— επιλέξτε —', 'aria-label' => 'multi' === $kind ? 'Εκδρομή' : 'Δράση', 'opt_data' => $data, 'data' => array( 'sef-activity' => '1' ) ) ); ?>
+			<p class="sef-act-help">Τα στοιχεία της συμπληρώνονται μόνα τους και δεν αλλάζουν.</p>
+		</div>
+		<?php
+	}
+
+	/** Υπενθύμιση οθόνης (δεν τυπώνεται): τα θέματα υγείας λέγονται προσωπικά. */
+	public function health_note() {
+		echo '<p class="sef-act-help" data-sef-noexport>Για θέματα υγείας που πρέπει να γνωρίζουν οι συνοδοί, ενημερώστε προσωπικά τον/την εκπαιδευτικό· μην τα γράφετε εδώ.</p>';
+	}
+
+	private static function dmy( $ymd ) {
+		return preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', (string) $ymd, $m ) ? $m[3] . '/' . $m[2] . '/' . $m[1] : (string) $ymd;
+	}
+
 	/* ---------------- Υπεύθυνη Δήλωση (Ν.1599/1986) ---------------- */
 
 	/** Κεφαλίδα και πίνακας στοιχείων δηλούντος. $o['title'] π.χ. «ΥΠΕΥΘΥΝΗ ΔΗΛΩΣΗ – ΑΙΤΗΣΗ». */

@@ -102,3 +102,16 @@
 .sef-scope-bar{margin:8px 0 14px;padding:8px 12px;background:#f0f6fc;border-left:4px solid #72aee6;font-size:13px}
 .sef-scope-bar label{margin-left:8px;white-space:nowrap}
 [data-sef-scope][hidden],[data-sef-scope-group][hidden]{display:none!important}
+/* 0.9.15: Δράσεις & εκδρομές */
+.sef-act-table td { vertical-align: top; }
+.sef-act-table td > * + * { margin-top: 6px; }
+.sef-act-table select { max-width: 100%; }
+.sef-act-table .col-dates { width: 190px; }
+.sef-act-table .col-dates label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.sef-act-table .col-dates label[hidden] { display: none; }
+.sef-act-table .col-dates span { font-size: 12px; color: #50575e; }
+.sef-act-table .col-act { width: 170px; }
+.sef-act-table .col-act .button { display: block; width: 100%; text-align: center; }
+.sef-act-table tr.is-past { opacity: .55; }
+.sef-act-state { display: inline-block; font-size: 12px; color: #b32d2e; }
+.sef-act-off { padding: 8px 12px; border-left: 4px solid #dba617; background: #fcf9e8; }
