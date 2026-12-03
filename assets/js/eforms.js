@@ -1063,6 +1063,13 @@
         var el = field(name);
         if (!el || !el.tagName) { return; }
         var was = el.hasAttribute('data-sef-locked');
+        // Στην οθόνη το κλειδωμένο πεδίο δείχνεται ως κείμενο που αναδιπλώνεται (το input δεν χωρά μεγάλο τόπο/τίτλο)
+        var txt = el.nextElementSibling && el.nextElementSibling.hasAttribute('data-sef-locked-text') ? el.nextElementSibling : null;
+        if (!txt) { txt = document.createElement('span'); txt.className = 'sef-locked-text'; txt.setAttribute('data-sef-locked-text', ''); txt.setAttribute('data-sef-noexport', ''); txt.hidden = true; el.parentNode.insertBefore(txt, el.nextSibling); }
+        if (on) {
+          txt.textContent = el.type === 'date' ? fmtDate(op.getAttribute('data-' + ACT_MAP[name]) || '') : (op.getAttribute('data-' + ACT_MAP[name]) || '');
+          txt.hidden = !txt.textContent;
+        } else { txt.hidden = true; txt.textContent = ''; }
         if (on) {
           var v = op.getAttribute('data-' + ACT_MAP[name]) || '';
           el.value = v;

@@ -414,4 +414,5 @@
 .sef-app .sef-act-pick label { font-weight: 700; }
 .sef-app .sef-act-pick select { flex: 1 1 260px; min-width: 0; max-width: 100%; }
 .sef-app .sef-act-help { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: #555; }
-.sef-app .sef-sheet input[data-sef-locked] { background: transparent; border-color: transparent; color: inherit; cursor: default; box-shadow: none; font-weight: 600; }
+.sef-app .sef-sheet input[data-sef-locked] { display: none !important; }
+.sef-app .sef-sheet .sef-locked-text { font-weight: 600; flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; padding: 0 4px; }
