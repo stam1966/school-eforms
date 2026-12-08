@@ -8,6 +8,7 @@ return array(
 	'icon'      => 'flag',
 	'order'     => 60,
 	'default_enabled' => false,
+	'gov'             => 'optional', // 0.9.17: δεν απαιτείται gov.gr· αρκεί υπογεγραμμένο
 	'subject'   => 'Δήλωση συμμετοχής – {activity|Δράση} – {student|Ονοματεπώνυμο μαθητή} – {class}{section|Τμήμα}',
 	'filename'  => 'Δήλωση_Συμμετοχής_{student}',
 	'file_slug' => 'dilosi-symmetoxis',

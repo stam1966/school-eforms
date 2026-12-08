@@ -70,6 +70,7 @@ final class SEF_Settings {
 			'migrated'          => '',
 			'modes_v'           => 2,
 			'leave_v'           => 5,
+			'trip_gov_v'        => 1,
 		);
 	}
 
@@ -733,6 +734,17 @@ final class SEF_Settings {
 			$saved['leave_v'] = 5;
 			update_option( self::OPTION, $saved );
 		}
+		if ( ! empty( $saved ) && (int) ( $saved['trip_gov_v'] ?? 0 ) < 1 ) {
+			// 0.9.17: οι δηλώσεις συμμετοχής σε δράση/εκδρομή δεν χρειάζονται gov.gr (απόφαση χρήστη 08-12).
+			// Η παλιά προεπιλογή «υποχρεωτικό» γίνεται «προαιρετικό»· «καθόλου» μένει όπως είναι.
+			foreach ( array( 'participation', 'trip_multi' ) as $fid ) {
+				if ( isset( $saved['forms'][ $fid ]['gov'] ) && 'required' === $saved['forms'][ $fid ]['gov'] ) {
+					$saved['forms'][ $fid ]['gov'] = 'optional';
+				}
+			}
+			$saved['trip_gov_v'] = 1;
+			update_option( self::OPTION, $saved );
+		}
 		if ( ! empty( $saved ) && (int) ( $saved['links_v'] ?? 0 ) < 1 ) {
 			// 0.7.0: κεντρική σελίδα με ενότητες. Κάθε υπηρεσία παίρνει «Για» (όλους / γονείς / εκπαιδευτικούς)
 			// και προστίθενται οι υπηρεσίες εκπαιδευτικών. Λίστα που έμεινε όπως ήταν → η νέα προεπιλογή.
@@ -1232,6 +1244,7 @@ final class SEF_Settings {
 			add_settings_error( self::OPTION, 'sef_leave', 'Η λίστα ειδών άδειας ήταν κενή· επανήλθε η προεπιλεγμένη.', 'warning' );
 		}
 		$out['leave_v'] = 5;
+		$out['trip_gov_v'] = 1;
 		$lh = array();
 		foreach ( self::local_holidays( isset( $in['local_holidays'] ) ? (string) $in['local_holidays'] : '' ) as $h ) {
 			$lh[] = sprintf( '%02d/%02d', $h['d'], $h['m'] ) . ( $h['y'] ? '/' . $h['y'] : '' ) . ( '' !== $h['label'] ? ' ' . $h['label'] : '' );

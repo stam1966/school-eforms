@@ -8,6 +8,7 @@ return array(
 	'icon'      => 'bus',
 	'order'     => 61,
 	'default_enabled' => false,
+	'gov'             => 'optional', // 0.9.17: δεν απαιτείται gov.gr· αρκεί υπογεγραμμένο
 	'subject'   => 'Δήλωση συμμετοχής – {activity|Εκδρομή} – {student|Ονοματεπώνυμο μαθητή} – {class}{section|Τμήμα}',
 	'filename'  => 'Δήλωση_Εκδρομής_{student}',
 	'file_slug' => 'dilosi-ekdromis',
