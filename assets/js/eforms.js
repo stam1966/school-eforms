@@ -918,6 +918,56 @@
         ['dragleave', 'drop'].forEach(function (ev) { inp.addEventListener(ev, function () { drop.classList.remove('is-over'); }); });
       });
     }
+    /* 0.9.18: μεγάλη οθόνη επιβεβαίωσης στη θέση της φόρμας αποστολής */
+    function showSent(d) {
+      var old = upload.parentNode.querySelector('[data-sef-sent]');
+      if (old) { old.remove(); }
+      var box = document.createElement('div');
+      box.className = 'sef-sent';
+      box.setAttribute('data-sef-sent', '');
+      box.setAttribute('role', 'status');
+      box.setAttribute('tabindex', '-1');
+      var h = document.createElement('h3'); h.className = 'sef-sent__title';
+      h.innerHTML = '<span class="sef-sent__check" aria-hidden="true">✓</span> ';
+      h.appendChild(document.createTextNode('Η αποστολή ολοκληρώθηκε'));
+      box.appendChild(h);
+      var p1 = document.createElement('p'); p1.className = 'sef-sent__lead';
+      p1.textContent = 'Το έγγραφό σας στάλθηκε στο σχολείο.' + (d.when ? ' ' + d.when + '.' : '');
+      box.appendChild(p1);
+      if (d.ref) {
+        var p2 = document.createElement('p'); p2.className = 'sef-sent__ref';
+        p2.appendChild(document.createTextNode('Κωδικός αποστολής: '));
+        var b = document.createElement('strong'); b.textContent = d.ref; p2.appendChild(b);
+        box.appendChild(p2);
+      }
+      if (d.form || d.subject) {
+        var p3 = document.createElement('p'); p3.className = 'sef-sent__meta';
+        p3.textContent = [d.form, d.subject].filter(Boolean).join(' · ');
+        box.appendChild(p3);
+      }
+      var ul = document.createElement('ul'); ul.className = 'sef-sent__list';
+      [
+        'Δεν χρειάζεται να τηλεφωνήσετε για επιβεβαίωση. Αν χρειαστεί κάτι, το σχολείο θα επικοινωνήσει μαζί σας.',
+        d.receipt ? 'Στείλαμε επιβεβαίωση στο ' + d.receipt + ' (αν δεν τη βρείτε, κοιτάξτε και στα «Ανεπιθύμητα»).' : '',
+        'Η αποστολή δεν σημαίνει πρωτοκόλληση. Κρατήστε το PDF σας.'
+      ].filter(Boolean).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+      box.appendChild(ul);
+      var act = document.createElement('div'); act.className = 'sef-sent__actions';
+      var pr = document.createElement('button'); pr.type = 'button'; pr.className = 'sef-btn sef-btn-ghost'; pr.textContent = 'Εκτύπωση / αποθήκευση απόδειξης';
+      pr.addEventListener('click', function () {
+        document.documentElement.classList.add('sef-print-receipt'); box.classList.add('is-printing');
+        var done = function () { document.documentElement.classList.remove('sef-print-receipt'); box.classList.remove('is-printing'); window.removeEventListener('afterprint', done); };
+        window.addEventListener('afterprint', done); window.print(); setTimeout(done, 1500);
+      });
+      var nw = document.createElement('button'); nw.type = 'button'; nw.className = 'sef-btn sef-btn-ghost'; nw.textContent = 'Νέα αποστολή';
+      nw.addEventListener('click', function () { box.remove(); upload.hidden = false; upload.classList.remove('is-sent'); var f = upload.querySelector('input:not([type=hidden]), textarea'); if (f) { f.focus(); } });
+      act.appendChild(pr); act.appendChild(nw); box.appendChild(act);
+      upload.hidden = true;
+      upload.parentNode.insertBefore(box, upload);
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { box.scrollIntoView(); }
+      box.focus({ preventScroll: true });
+    }
+
     function setupUpload() {
       if (!upload) { return; }
       setupAtt();
@@ -942,8 +992,9 @@
         }).then(function (j) {
           var msg = j && j.data && j.data.message ? j.data.message : 'Η αποστολή δεν ολοκληρώθηκε.';
           if (j && j.success) {
-            status(st, '✓ ' + msg, 'ok'); setDone(sendN, true); dirty = false;
+            status(st, '', ''); setDone(sendN, true); dirty = false;
             upload.classList.add('is-sent');
+            showSent(j.data || {});
           } else {
             status(st, msg, 'err');
             if (j && j.data && j.data.refresh) { loadChallenge(); }

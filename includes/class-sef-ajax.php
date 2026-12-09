@@ -162,6 +162,16 @@ final class SEF_Ajax {
 		return $out;
 	}
 
+	/** Τυχαίοι χαρακτήρες για τον κωδικό αποστολής (χωρίς 0/O, 1/I/L). */
+	private static function ref_code( $n ) {
+		$abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+		$out = '';
+		for ( $i = 0; $i < $n; $i++ ) {
+			$out .= $abc[ wp_rand( 0, strlen( $abc ) - 1 ) ];
+		}
+		return $out;
+	}
+
 	private static function upload_error_message( $code ) {
 		switch ( (int) $code ) {
 			case UPLOAD_ERR_INI_SIZE:
@@ -306,6 +316,9 @@ final class SEF_Ajax {
 		$sig_line = 'off' === $policy ? ( 'required' !== $form['gov'] ? ( $signed ? "Ψηφιακή βεβαίωση gov.gr: υπάρχει (προαιρετική για αυτό το έντυπο).\n" : "Ψηφιακή βεβαίωση gov.gr: δεν απαιτείται για αυτό το έντυπο.\n" ) : '' ) : ( $signed
 			? "Ψηφιακή υπογραφή: εντοπίστηκε στο αρχείο (η γνησιότητα ελέγχεται στο gov.gr με τον κωδικό του εγγράφου).\n"
 			: "⚠ Ψηφιακή υπογραφή: ΔΕΝ εντοπίστηκε. Πιθανόν ο αποστολέας επισύναψε το αρχικό, μη βεβαιωμένο PDF.\n" );
+		// 0.9.18: κωδικός αποστολής (ημερομηνία + 4 τυχαίοι χαρακτήρες χωρίς εύκολες συγχύσεις) — δεν αποθηκεύεται πουθενά
+		$ref   = 'EF-' . wp_date( 'md' ) . '-' . self::ref_code( 4 );
+		$when  = wp_date( 'd/m/Y H:i' );
 		$body  = 'Νέο έγγραφο από τα ηλεκτρονικά έντυπα του σχολείου' . "\n";
 		$body .= str_repeat( '-', 48 ) . "\n";
 		$body .= 'Έντυπο: ' . $form['label'] . "\n";
@@ -313,7 +326,8 @@ final class SEF_Ajax {
 		$body .= 'Αποστολέας: ' . $name . "\n";
 		$body .= 'Email αποστολέα: ' . $email . "\n";
 		$body .= $code ? 'Κωδικός εγγράφου gov.gr (δηλώθηκε): ' . $code . "\n" : '';
-		$body .= 'Ημερομηνία παραλαβής: ' . wp_date( 'd/m/Y H:i' ) . "\n";
+		$body .= 'Ημερομηνία παραλαβής: ' . $when . "\n";
+		$body .= 'Κωδικός αποστολής: ' . $ref . "\n";
 		$body .= $sig_line;
 		$body .= $listed ? "\nΣυνημμένα δικαιολογητικά:\n" . implode( "\n", $listed ) . "\n" : '';
 		$body .= "\nΤο μήνυμα δεν αποτελεί πρωτοκόλληση. Η εφαρμογή δεν επαληθεύει την ταυτότητα του αποστολέα· για έλεγχο γνησιότητας χρησιμοποιήστε τον κωδικό του εγγράφου στην υπηρεσία επαλήθευσης του gov.gr.\n";
@@ -321,7 +335,7 @@ final class SEF_Ajax {
 
 		$headers = array( 'Content-Type: text/plain; charset=UTF-8', 'Reply-To: ' . $email );
 		$prefix  = $signed || 'off' === $policy ? '' : '[ΧΩΡΙΣ ΥΠΟΓΡΑΦΗ] ';
-		$sent    = wp_mail( $s['school_email'], $prefix . '[e-Έντυπα] ' . $form['label'] . ' – ' . $subject, $body, $headers, $files );
+		$sent    = wp_mail( $s['school_email'], $prefix . '[e-Έντυπα] ' . $form['label'] . ' – ' . $subject . ' · ' . $ref, $body, $headers, $files );
 
 		foreach ( $files as $f_tmp ) {
 			@unlink( $f_tmp ); // phpcs:ignore
@@ -331,10 +345,31 @@ final class SEF_Ajax {
 		if ( ! $sent ) {
 			self::fail( 'Το σύστημα email του σχολείου δεν δέχτηκε το μήνυμα. Στείλτε το έγγραφο από το δικό σας email.', 502, array( 'fallback' => true ) );
 		}
+		// 0.9.18: email-απόδειξη στον αποστολέα (χωρίς συνημμένο)· αποτυχία του δεν ακυρώνει την αποστολή
+		$receipt = false;
+		if ( '1' === ( $s['send_receipt'] ?? '1' ) ) {
+			$school   = $s['school_name'] ? $s['school_name'] : get_bloginfo( 'name' );
+			$r_body   = 'Το σχολείο «' . $school . '» έλαβε το έγγραφό σας.' . "\n\n";
+			$r_body  .= 'Έντυπο: ' . $form['label'] . "\n";
+			$r_body  .= 'Θέμα: ' . $subject . "\n";
+			$r_body  .= 'Ημερομηνία και ώρα: ' . $when . "\n";
+			$r_body  .= 'Κωδικός αποστολής: ' . $ref . "\n\n";
+			$r_body  .= "Δεν χρειάζεται να τηλεφωνήσετε για επιβεβαίωση. Αν χρειαστεί κάτι, το σχολείο θα επικοινωνήσει μαζί σας.\n";
+			$r_body  .= "Η αποστολή δεν σημαίνει πρωτοκόλληση. Κρατήστε το αρχείο σας.\n";
+			$r_body  .= "Για απορίες απαντήστε σε αυτό το μήνυμα (πηγαίνει στο σχολείο) και αναφέρετε τον κωδικό αποστολής.\n\n";
+			$r_body  .= 'Αυτόματο μήνυμα από τα ηλεκτρονικά έντυπα του σχολείου.' . "\n";
+			$r_head   = array( 'Content-Type: text/plain; charset=UTF-8', 'Reply-To: ' . $s['school_email'] );
+			$receipt  = (bool) wp_mail( $email, 'Επιβεβαίωση αποστολής – ' . $form['label'] . ' · ' . $ref, $r_body, $r_head );
+		}
 		wp_send_json_success(
 			array(
 				'message' => 'Το έγγραφο στάλθηκε στο σχολείο. Κρατήστε το αρχείο σας· η αποστολή email δεν σημαίνει πρωτοκόλληση.',
 				'signed'  => $signed,
+				'ref'     => $ref,
+				'when'    => $when,
+				'form'    => $form['label'],
+				'subject' => $subject,
+				'receipt' => $receipt ? $email : '',
 			)
 		);
 	}

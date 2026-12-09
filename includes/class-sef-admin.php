@@ -667,6 +667,9 @@ final class SEF_Admin {
 							<?php endif; ?>
 						</td></tr>
 						<?php
+						?>
+						<tr><th scope="row">Απόδειξη στον αποστολέα</th><td><?php self::check( $s, 'send_receipt', 'Αυτόματο email επιβεβαίωσης σε όποιον στέλνει έγγραφο', 'Μετά την αποστολή ο γονέας/εκπαιδευτικός λαμβάνει σύντομο μήνυμα με το έντυπο, το θέμα, την ώρα και τον <b>κωδικό αποστολής</b> (π.χ. EF-1209-K4F7), χωρίς συνημμένο. Ο ίδιος κωδικός μπαίνει στο θέμα του email που φτάνει στο σχολείο, ώστε να βρίσκεται αμέσως αν κάποιος τηλεφωνήσει. Η απάντηση σε αυτό το μήνυμα πηγαίνει στο email του σχολείου.' ); ?></td></tr>
+						<?php
 						self::text( $s, 'max_mb', 'Μέγιστο μέγεθος PDF (MB)', array( 'type' => 'number', 'class' => 'small-text', 'attr' => 'min="1" max="10"', 'desc' => 'Ισχύον όριο με βάση και τις ρυθμίσεις του διακομιστή: <b>' . esc_html( size_format( SEF_Settings::max_upload_bytes() ) ) . '</b> (PHP upload_max_filesize: ' . esc_html( ini_get( 'upload_max_filesize' ) ) . ').' ) );
 						self::text( $s, 'rate_limit', 'Όριο αποστολών ανά ώρα', array( 'type' => 'number', 'class' => 'small-text', 'attr' => 'min="1" max="100"', 'desc' => 'Ανά διεύθυνση IP. Αν οι εκπαιδευτικοί στέλνουν από το δίκτυο του σχολείου (κοινή IP), αυξήστε το.' ) );
 						?>

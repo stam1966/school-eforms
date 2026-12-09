@@ -416,3 +416,22 @@
 .sef-app .sef-act-help { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: #555; }
 .sef-app .sef-sheet input[data-sef-locked] { display: none !important; }
 .sef-app .sef-sheet .sef-locked-text { font-weight: 600; flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; padding: 0 4px; }
+/* 0.9.18: οθόνη επιβεβαίωσης αποστολής */
+.sef-app .sef-sent { margin: 8px 0 18px; padding: 22px 24px; border: 2px solid #1a7f37; border-radius: 14px; background: #eef8f0; color: #10361d; outline: none; }
+.sef-app .sef-sent:focus-visible { box-shadow: 0 0 0 4px rgba(26,127,55,.35); }
+.sef-app .sef-sent__title { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; font-size: 22px; line-height: 1.25; color: #10361d; }
+.sef-app .sef-sent__check { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #1a7f37; color: #fff; font-size: 22px; font-weight: 700; }
+.sef-app .sef-sent__lead { margin: 0 0 6px; font-size: 16.5px; font-weight: 600; }
+.sef-app .sef-sent__ref { margin: 0 0 4px; font-size: 16px; }
+.sef-app .sef-sent__ref strong { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 18px; letter-spacing: .04em; white-space: nowrap; padding: 1px 8px; border-radius: 6px; background: #fff; border: 1px solid #9fd3ad; }
+.sef-app .sef-sent__meta { margin: 0 0 10px; color: #2d5a3b; font-size: 14px; }
+.sef-app .sef-sent__list { margin: 8px 0 14px 1.2em; padding: 0; list-style: disc; }
+.sef-app .sef-sent__list li { display: list-item; margin: 4px 0; font-size: 14.5px; line-height: 1.45; }
+.sef-app .sef-sent__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 549px) { .sef-app .sef-sent { padding: 18px 16px; } .sef-app .sef-sent__title { font-size: 19px; } .sef-app .sef-sent__actions .sef-btn { flex: 1 1 100%; } }
+@media print {
+	html.sef-print-receipt body * { visibility: hidden !important; }
+	html.sef-print-receipt .sef-sent.is-printing, html.sef-print-receipt .sef-sent.is-printing * { visibility: visible !important; }
+	html.sef-print-receipt .sef-sent.is-printing { position: absolute; left: 0; top: 0; width: 100%; margin: 0; border-color: #000; background: #fff; color: #000; }
+	html.sef-print-receipt .sef-sent__actions { display: none !important; }
+}
