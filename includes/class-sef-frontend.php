@@ -171,6 +171,7 @@ final class SEF_Frontend {
 				'subject'  => $f['subject'],
 				'filename' => $f['filename'],
 				'title'    => $f['doc_title'],
+				'data'     => array_values( (array) $f['pdf_data'] ),
 				'gov'      => $f['gov'],
 				'govStrict' => 'required' === $f['gov'] && '' !== $f['gov_note'],
 				'email'    => isset( $f['to_email'] ) ? $f['to_email'] : '',   // έντυπο Μουσικού σε Δημοτικό: email του Μουσικού

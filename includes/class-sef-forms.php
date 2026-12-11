@@ -334,6 +334,7 @@ final class SEF_Forms {
 				'primary_to_music' => false,      // και στο Δημοτικό, με αποδέκτη το Μουσικό σχολείο της περιοχής
 				'kind'            => 'sheet',
 				'stamp'           => false,
+				'pdf_data'        => array(),     // πεδία που ενσωματώνονται μηχαναγνώσιμα στο PDF (εισαγωγή στη «Γραμματεία Σχολείου»)
 				'health_by'       => '',          // πεδίο επιλογής: είδος με data-health=1 → αποστολή μόνο με email       // αίτηση: κενό ~2 εκ. επάνω για τη σφραγίδα πρωτοκόλλου
 				'gov'             => 'required',  // required | optional | none
 				'link_url'        => '',

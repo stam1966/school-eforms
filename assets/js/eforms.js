@@ -376,7 +376,7 @@
     if (sheet.scrollHeight <= limit + 1) { return; }
     sheet.classList.add('sef-fit-3'); // μακροσκελή κείμενα (π.χ. δήλωση αποχώρησης)
   }
-  function makePdf(cfg, html, title) {
+  function makePdf(cfg, html, title, data) {
     if (!window.SEFPDF) { return Promise.reject(new Error('PDF module missing')); }
     var ifr = null;
     return sheetCss(cfg).then(function (css) {
@@ -399,7 +399,7 @@
       }).then(function () {
         var sheet = doc.querySelector('.sef-sheet');
         fitPage(sheet);
-        return window.SEFPDF.render(sheet, { title: title, fonts: cfg.fonts, creator: 'School e-Forms · ' + cfg.school });
+        return window.SEFPDF.render(sheet, { title: title, fonts: cfg.fonts, creator: 'School e-Forms · ' + cfg.school, data: data || null });
       });
     }).then(function (blob) { if (ifr) { ifr.remove(); } return blob; }, function (err) { if (ifr) { ifr.remove(); } throw err; });
   }
@@ -460,6 +460,22 @@
         if (!label) { return ''; }
         return mode === 'html' ? '<span class="sef-ph">' + escHtml(label) + '</span>' : '[' + label + ']';
       }).replace(/\s+–\s+$/, '').replace(/\s{2,}/g, ' ').trim();
+    }
+    /* Μηχαναγνώσιμα στοιχεία στο PDF (π.χ. αίτηση άδειας → «Γραμματεία Σχολείου»): ακατέργαστες τιμές */
+    function pdfData() {
+      if (!sheet || !fcfg.data || !fcfg.data.length) { return null; }
+      var f = {};
+      fcfg.data.forEach(function (n) {
+        var el = field(n);
+        if (!el) { return; }
+        if (el.tagName === 'SELECT') { f[n] = el.value || ''; if (el.value) { f[n + '_label'] = el.options[el.selectedIndex].text; } return; }
+        if (typeof el.length === 'number' && !el.tagName) { f[n] = el.value || ''; return; }
+        f[n] = (el.value || '').trim();
+      });
+      var att = [];
+      Array.prototype.forEach.call(sheet.querySelectorAll('[data-sef-attach] input[type=checkbox]'), function (c) { if (c.checked) { att.push(c.value); } });
+      if (att.length) { f.attachments = att; }
+      return JSON.stringify({ app: 'school-eforms', v: 1, form: id, school: cfg.school || '', made: iso(new Date()), fields: f });
     }
     function escHtml(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function filename() {
@@ -790,7 +806,7 @@
       busy = true;
       var btn = view.querySelector('[data-sef-pdf]'); btn.disabled = true; btn.classList.add('is-busy');
       status(pdfStatus, 'Δημιουργία PDF…');
-      makePdf(cfg, exportHTML(sheet), fcfg.title).then(function (blob) {
+      makePdf(cfg, exportHTML(sheet), fcfg.title, pdfData()).then(function (blob) {
         download(blob, filename());
         pdfMade = true; setDone(2, true);
         status(pdfStatus, '✓ Το PDF αποθηκεύτηκε (' + filename() + '). ' + ('print' === fcfg.mode ? 'Εκτυπώστε το και υπογράψτε το.' : 'Επόμενο βήμα: η βεβαίωση στο gov.gr.'), 'ok');

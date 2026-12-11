@@ -284,6 +284,14 @@
     var producer = 'School e-Forms PDF writer';
     var creator = (opts.creator || 'School e-Forms').replace(/[()\\]/g, '');
 
+    // Μηχαναγνώσιμα στοιχεία (base64 UTF-8 JSON): στο Info και στο PieceInfo της 1ης σελίδας,
+    // ώστε να διαβάζονται και μετά τη βεβαίωση του gov.gr (που μπορεί να ξαναγράψει το αρχείο).
+    var payload = '';
+    if (opts && opts.data) {
+      var u8 = enc.encode(opts.data), bin = '';
+      for (var bi = 0; bi < u8.length; bi++) { bin += String.fromCharCode(u8[bi]); }
+      payload = 'SEFDATA1:' + btoa(bin) + ':SEFEND';
+    }
     var catalog = alloc(), pagesId = alloc(), xmpId = alloc(), oiId = alloc(), iccId = alloc(), infoId = alloc();
     var fontIds = {};
     ['regular', 'bold'].forEach(function (k) {
@@ -307,7 +315,7 @@
     obj(oiId, function () { push('<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (sRGB IEC61966-2.1) /Info (sRGB IEC61966-2.1) /RegistryName (http://www.color.org) /DestOutputProfile ' + iccId + ' 0 R >>'); });
     obj(iccId, function () { stream('/N 3', b64ToBytes(ICC_B64)); });
     obj(infoId, function () {
-      push('<< /Title <FEFF' + utf16hex(title) + '> /Producer (' + producer + ') /Creator <FEFF' + utf16hex(creator) + '> /CreationDate (' + pdfDate + ') /ModDate (' + pdfDate + ') >>');
+      push('<< /Title <FEFF' + utf16hex(title) + '> /Producer (' + producer + ') /Creator <FEFF' + utf16hex(creator) + '> /CreationDate (' + pdfDate + ') /ModDate (' + pdfDate + ')' + (payload ? ' /SEFData (' + payload + ')' : '') + ' >>');
     });
 
     ['regular', 'bold'].forEach(function (k, idx) {
@@ -353,7 +361,7 @@
     var xobj = imgRefs.length ? ' /XObject << ' + imgIds.map(function (id, i) { return '/Im' + i + ' ' + id + ' 0 R'; }).join(' ') + ' >>' : '';
     pageIds.forEach(function (pid, i) {
       obj(pid.page, function () {
-        push('<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 ' + fontIds.regular.type0 + ' 0 R /F2 ' + fontIds.bold.type0 + ' 0 R >>' + xobj + ' /ProcSet [/PDF /Text /ImageC] >> /Contents ' + pid.content + ' 0 R >>');
+        push('<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 ' + fontIds.regular.type0 + ' 0 R /F2 ' + fontIds.bold.type0 + ' 0 R >>' + xobj + ' /ProcSet [/PDF /Text /ImageC] >> /Contents ' + pid.content + ' 0 R' + (payload && i === 0 ? ' /PieceInfo << /SchoolEForms << /LastModified (' + pdfDate + ') /Private (' + payload + ') >> >>' : '') + ' >>');
       });
       obj(pid.content, function () {
         if (pcomp[i]) { stream('/Filter /FlateDecode', pcomp[i]); } else { stream('', enc.encode(pageOps[i].join('\n'))); }
