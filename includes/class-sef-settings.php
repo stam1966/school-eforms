@@ -735,6 +735,11 @@ final class SEF_Settings {
 			$saved['leave_v'] = 5;
 			update_option( self::OPTION, $saved );
 		}
+		if ( ! empty( $saved['school_kind'] ) && ! array_key_exists( $saved['school_kind'], self::school_kinds() ) ) {
+			// 0.9.20: καταργήθηκε ο τύπος «Καλλιτεχνικό» (απόφαση χρήστη 13-12) → Γενικό
+			$saved['school_kind'] = 'general';
+			update_option( self::OPTION, $saved );
+		}
 		if ( ! empty( $saved ) && (int) ( $saved['trip_gov_v'] ?? 0 ) < 1 ) {
 			// 0.9.17: οι δηλώσεις συμμετοχής σε δράση/εκδρομή δεν χρειάζονται gov.gr (απόφαση χρήστη 08-12).
 			// Η παλιά προεπιλογή «υποχρεωτικό» γίνεται «προαιρετικό»· «καθόλου» μένει όπως είναι.
@@ -927,7 +932,6 @@ final class SEF_Settings {
 		return array(
 			'general' => 'Γενικό',
 			'music'   => 'Μουσικό',
-			'art'     => 'Καλλιτεχνικό',
 			'model'   => 'Πρότυπο / Πειραματικό',
 			'evening' => 'Εσπερινό',
 		);
