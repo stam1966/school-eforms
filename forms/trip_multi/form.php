@@ -15,4 +15,5 @@ return array(
 	'doc_title' => 'Υπεύθυνη Δήλωση – Πολυήμερη εκδρομή',
 	'hint'      => 'Διαλέξτε την εκδρομή από τη λίστα (ή ανοίξτε τον σύνδεσμο του email του σχολείου): προορισμός, ημερομηνίες και κόστος συμπληρώνονται μόνα τους.',
 	'activity_kind' => 'multi',
+	'pdf_data'  => array( 'drasi', 'activity', 'activity_date', 'activity_date_to', 'activity_place', 'consent', 'student', 'student_gender', 'class', 'section', 'surname', 'name', 'tel', 'date' ),
 );

@@ -470,6 +470,11 @@
         if (!el) { return; }
         if (el.tagName === 'SELECT') { f[n] = el.value || ''; if (el.value) { f[n + '_label'] = el.options[el.selectedIndex].text; } return; }
         if (typeof el.length === 'number' && !el.tagName) { f[n] = el.value || ''; return; }
+        if (el.type === 'checkbox') {                    // κουτάκι: μόνο αν είναι τσεκαρισμένο, μαζί με το κείμενό του
+          f[n] = el.checked ? '1' : '';
+          var lb = el.closest('label'); if (el.checked && lb) { f[n + '_label'] = (lb.textContent || '').replace(/\s+/g, ' ').trim(); }
+          return;
+        }
         f[n] = (el.value || '').trim();
       });
       var att = [];
