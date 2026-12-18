@@ -56,7 +56,8 @@
       if (!window.wp || !wp.media) { return; }
       var $box = $(this).closest('[data-sef-media]');
       var multiple = $box.attr('data-multiple') === '1';
-      var frame = wp.media({ title: multiple ? 'Αρχεία εντύπου (PDF / Word)' : 'Κενό έντυπο (PDF / Word)', button: { text: 'Χρήση' }, multiple: multiple ? 'add' : false });
+      var isLogo = $box.closest('.sef-logo-conf').length > 0;
+      var frame = wp.media(isLogo ? { title: 'Λογότυπο εντύπου (εικόνα)', button: { text: 'Χρήση' }, multiple: false, library: { type: 'image' } } : { title: multiple ? 'Αρχεία εντύπου (PDF / Word)' : 'Κενό έντυπο (PDF / Word)', button: { text: 'Χρήση' }, multiple: multiple ? 'add' : false });
       frame.on('select', function () {
         var sel = frame.state().get('selection').toJSON();
         $box.find('[data-sef-media-ids]').val(sel.map(function (a) { return a.id; }).join(','));
@@ -65,6 +66,10 @@
         $box.find('[data-sef-media-pick]').text('Αλλαγή');
       });
       frame.open();
+    });
+    // 0.9.22: λογότυπο εντύπου — η επιλογή εικόνας φαίνεται μόνο με «Δική μου εικόνα»
+    $(document).on('change', '[data-sef-logo-mode]', function () {
+      $(this).closest('.sef-logo-conf').find('[data-sef-logo-custom]').prop('hidden', this.value !== 'custom');
     });
     $(document).on('click', '[data-sef-media-clear]', function (e) {
       e.preventDefault();

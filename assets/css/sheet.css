@@ -357,3 +357,18 @@ form.sef-sheet .sef-pb span { position: relative; top: -12px; display: inline-bl
 .sef-sheet .rn-t .sef-chk { align-items: flex-start; }
 .sef-sheet .rn-contacts { margin-top: 4px; }
 .sef-sheet .rn-contacts label { min-width: 13em; }
+/* 0.9.22: ανάληψη υπηρεσίας, λογότυπο εντύπου */
+.tk-head { min-height: 60px; font-size: 15px; }
+.tk-sec { margin-top: 12px !important; }
+.tk-text { margin-top: 8px; line-height: 1.9; }
+.tk-text p { text-align: left; }
+form.sef-sheet .tk-text input { font-size: 13.5px; }
+.tk-sign { margin-top: 22px; padding-top: 0; }
+.tk-cert { margin-top: 28px; font-size: 13px; line-height: 1.7; text-align: justify; }
+.tk-cert p { margin: 0 0 8px; }
+.tk-cert-t { text-align: center; font-weight: 700; text-decoration: underline; }
+.tk-cert-date, .tk-cert-who { text-align: center; }
+.tk-cert-sp { height: 60px; }
+.sef-form-logo { margin-top: auto; padding-top: 18px; text-align: center; }
+.sef-form-logo img { display: inline-block; width: 100%; max-width: 100%; height: auto; max-height: 80px; object-fit: contain; }
+.tk-cert b[data-mirror]:empty { display: inline-block; min-width: 180px; border-bottom: 1px dotted #555; vertical-align: baseline; }

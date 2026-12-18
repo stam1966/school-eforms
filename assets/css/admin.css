@@ -115,3 +115,9 @@
 .sef-act-table tr.is-past { opacity: .55; }
 .sef-act-state { display: inline-block; font-size: 12px; color: #b32d2e; }
 .sef-act-off { padding: 8px 12px; border-left: 4px solid #dba617; background: #fcf9e8; }
+/* 0.9.22: λογότυπο εντύπου, αντίγραφα */
+.sef-logo-conf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.sef-logo-conf [hidden] { display: none !important; }
+.sef-logo-prev { display: block; flex-basis: 100%; max-width: 320px; max-height: 44px; object-fit: contain; object-position: left; border: 1px solid #dcdcde; background: #fff; padding: 3px; }
+.sef-variant-label { font-weight: 600; }
+.sef-del-link { color: #b32d2e; }

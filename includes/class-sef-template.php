@@ -194,6 +194,33 @@ final class SEF_Template {
 		echo '<label class="' . esc_attr( $class ) . '" for="' . esc_attr( $this->id( $name ) ) . '"><span>' . wp_kses( $text, array( 'sup' => array(), 'b' => array() ) ) . '</span></label>';
 	}
 
+	/* ---------------- Ανάληψη υπηρεσίας / λογότυπο εντύπου (0.9.22) ---------------- */
+
+	/** Βεβαίωση του/της Διευθυντή/ντριας (συμπληρώνεται με το χέρι, με υπογραφή και σφραγίδα). */
+	public function takeover_cert() {
+		$base = ! empty( $this->f['variant_of'] ) ? $this->f['variant_of'] : $this->f['id'];
+		$who  = 'takeover_sub' === $base ? 'fullname' : 'name surname';
+		?>
+		<div class="tk-cert">
+			<p class="tk-cert-t">ΒΕΒΑΙΩΣΗ</p>
+			<p>Βεβαιώνεται η ημερομηνία ανάληψης υπηρεσίας και το γνήσιο της υπογραφής του/της εκπαιδευτικού <b data-mirror="<?php echo esc_attr( $who ); ?>"></b>.</p>
+			<p class="tk-cert-date"><?php $this->e( $this->city() ? $this->city() : '……………' ); ?>, ……… / ……… / 20……</p>
+			<p class="tk-cert-who">Ο/Η Διευθυντής/ντρια<br><small>(Ονοματεπώνυμο, υπογραφή &amp; σφραγίδα)</small></p>
+			<div class="tk-cert-sp"></div>
+		</div>
+		<?php
+	}
+
+	/** Λογότυπο εντύπου (π.χ. ΕΣΠΑ) στο κάτω μέρος· ρυθμίζεται ανά έντυπο στη διαχείριση. */
+	public function form_logo() {
+		$src = SEF_Forms::logo_url( $this->f );
+		if ( ! $src ) {
+			return;
+		}
+		$alt = ! empty( $this->f['logo']['alt'] ) ? $this->f['logo']['alt'] : 'Λογότυπο';
+		echo '<div class="sef-form-logo"><img src="' . esc_url( $src ) . '" alt="' . esc_attr( $alt ) . '"></div>';
+	}
+
 	/* ---------------- Δράσεις & εκδρομές (0.9.15) ---------------- */
 
 	/**

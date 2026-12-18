@@ -262,6 +262,19 @@ final class SEF_Settings {
 		return $out;
 	}
 
+	/** Αντίγραφα εντύπων που υπάρχουν από την αρχή (0.9.22): η πράξη ανάληψης αναπληρωτή χωρίς λογότυπο. */
+	public static function default_variants() {
+		return array(
+			'takeover_sub_plain' => array(
+				'base'            => 'takeover_sub',
+				'label'           => 'Πράξη ανάληψης υπηρεσίας αναπληρωτή',
+				'desc'            => 'Για αναπληρωτές εκπαιδευτικούς, ΕΕΠ και ΕΒΠ (χωρίς λογότυπο προγράμματος).',
+				'logo_default'    => 'none',
+				'default_enabled' => true,
+			),
+		);
+	}
+
 	/* ---------------- Δράσεις & εκδρομές (0.9.15) ---------------- */
 
 	const ACT_MAX = 60;
@@ -907,6 +920,9 @@ final class SEF_Settings {
 			'mode'    => $mode,
 			'gov'     => $gov,
 			'file'    => isset( $conf['file'] ) ? absint( $conf['file'] ) : 0,
+			// 0.9.22: λογότυπο εντύπου (default = του εντύπου, none = χωρίς, custom = εικόνα βιβλιοθήκης)
+			'logo'    => isset( $conf['logo'] ) && in_array( $conf['logo'], array( 'default', 'none', 'custom' ), true ) ? $conf['logo'] : ( $def['logo']['mode_default'] ?? 'default' ),
+			'logo_id' => isset( $conf['logo_id'] ) ? absint( $conf['logo_id'] ) : 0,
 			// Εμφάνιση σε σχολείο άλλης βαθμίδας/τύπου (μόνο με ρητή επιλογή του διαχειριστή).
 			'other_level' => isset( $conf['other_level'] ) && '1' === $conf['other_level'],
 			// Περίοδος εμφάνισης (εποχικά έντυπα): «ηη/μμ», κάθε χρόνο. Κενό = πάντα.
@@ -1231,16 +1247,35 @@ final class SEF_Settings {
 		foreach ( $defs as $id => $def ) {
 			$p                    = isset( $posted[ $id ] ) && is_array( $posted[ $id ] ) ? $posted[ $id ] : array();
 			$mode                 = isset( $p['mode'] ) && ( 'auto' === $p['mode'] || in_array( $p['mode'], $def['modes'], true ) ) ? $p['mode'] : 'auto';
+			// Έντυπο που δεν ήρθε καθόλου στη φόρμα (νέο έντυπο, αποθήκευση από κώδικα): κρατά την προεπιλογή του.
+			$absent               = ! isset( $posted[ $id ] );
 			$out['forms'][ $id ] = array(
-				'enabled' => ! empty( $p['enabled'] ) ? '1' : '0',
+				'enabled' => $absent ? ( ! empty( $def['default_enabled'] ) ? '1' : '0' ) : ( ! empty( $p['enabled'] ) ? '1' : '0' ),
 				'mode'    => $mode,
 				'gov'     => isset( $p['gov'] ) && array_key_exists( $p['gov'], self::gov_options() ) ? $p['gov'] : $def['gov'],
 				'file'    => isset( $p['file'] ) ? absint( $p['file'] ) : 0,
 				'other_level' => ! empty( $p['other_level'] ) ? '1' : '0',
+				'logo'    => isset( $p['logo'] ) && in_array( $p['logo'], array( 'default', 'none', 'custom' ), true ) ? $p['logo'] : ( $def['logo']['mode_default'] ?? 'default' ),
+				'logo_id' => isset( $p['logo_id'] ) ? absint( $p['logo_id'] ) : 0,
 				'from'    => self::day_month( $p['from'] ?? '' ),
 				'to'      => self::day_month( $p['to'] ?? '' ),
 				'from2'   => self::day_month( $p['from2'] ?? '' ),
 				'to2'     => self::day_month( $p['to2'] ?? '' ),
+			);
+		}
+		// 0.9.22: αντίγραφα εντύπων — η λίστα έρχεται από τη βάση (ή από το $in όταν τη γράφει ο κώδικας)· τα ονόματα από τη φόρμα
+		$prev_all        = get_option( self::OPTION, array() );
+		$vars            = isset( $in['variants'] ) && is_array( $in['variants'] ) ? $in['variants'] : ( is_array( $prev_all ) && isset( $prev_all['variants'] ) && is_array( $prev_all['variants'] ) ? $prev_all['variants'] : self::default_variants() );
+		$out['variants'] = array();
+		foreach ( $vars as $vid => $v ) {
+			$vid = sanitize_key( $vid );
+			if ( '' === $vid || ! is_array( $v ) || empty( $v['base'] ) ) {
+				continue;
+			}
+			$label = isset( $posted[ $vid ]['label'] ) ? sanitize_text_field( $posted[ $vid ]['label'] ) : ( $v['label'] ?? '' );
+			$out['variants'][ $vid ] = array_merge(
+				array_intersect_key( $v, array_flip( array( 'logo_default', 'default_enabled', 'desc' ) ) ),
+				array( 'base' => sanitize_key( $v['base'] ), 'label' => mb_substr( '' !== trim( $label ) ? $label : ( $v['label'] ?? '' ), 0, 120 ) )
 			);
 		}
 		$out['docs'] = self::sanitize_docs( isset( $in['docs'] ) ? $in['docs'] : array() );

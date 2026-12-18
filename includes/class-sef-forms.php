@@ -186,6 +186,28 @@ final class SEF_Forms {
 				'source'          => 'admin',
 			);
 		}
+		// 0.9.22: αντίγραφα εντύπων (π.χ. ίδια πράξη ανάληψης με άλλο λογότυπο/έργο ΕΣΠΑ)
+		$vars = is_array( $raw ) && isset( $raw['variants'] ) && is_array( $raw['variants'] ) ? $raw['variants'] : SEF_Settings::default_variants();
+		foreach ( $vars as $vid => $v ) {
+			$vid = sanitize_key( $vid );
+			if ( ! is_array( $v ) || empty( $v['base'] ) || isset( $forms[ $vid ] ) || empty( $forms[ $v['base'] ]['clonable'] ) ) {
+				continue;
+			}
+			$d                    = $forms[ $v['base'] ];
+			$d['id']              = $vid;
+			$d['label']           = ! empty( $v['label'] ) ? $v['label'] : $d['label'] . ' (αντίγραφο)';
+			$d['order']           = ( isset( $d['order'] ) ? $d['order'] : 100 ) + 0.5;
+			$d['variant_of']      = $v['base'];
+			$d['source']          = 'variant';
+			$d['default_enabled'] = isset( $v['default_enabled'] ) ? (bool) $v['default_enabled'] : false;
+			if ( isset( $v['logo_default'] ) && isset( $d['logo'] ) && is_array( $d['logo'] ) ) {
+				$d['logo']['mode_default'] = $v['logo_default'];
+			}
+			if ( isset( $v['desc'] ) ) {
+				$d['desc'] = $v['desc'];
+			}
+			$forms[ $vid ] = $d;
+		}
 		foreach ( $forms as $id => $def ) {
 			$forms[ $id ] = self::normalize( $def );
 		}
@@ -395,6 +417,22 @@ final class SEF_Forms {
 
 	public static function resolve_id( $id ) {
 		return isset( self::ALIASES[ $id ] ) ? self::ALIASES[ $id ] : $id;
+	}
+
+	/** URL του λογοτύπου εντύπου ή '' (χωρίς λογότυπο). Ρύθμιση: προεπιλογή | χωρίς | εικόνα της βιβλιοθήκης. */
+	public static function logo_url( $def ) {
+		if ( empty( $def['logo'] ) || ! is_array( $def['logo'] ) ) {
+			return '';
+		}
+		$conf = SEF_Settings::form( $def['id'], $def );
+		if ( 'none' === $conf['logo'] ) {
+			return '';
+		}
+		if ( 'custom' === $conf['logo'] && $conf['logo_id'] ) {
+			$u = wp_get_attachment_image_url( $conf['logo_id'], 'full' );
+			return $u ? $u : '';
+		}
+		return ! empty( $def['logo']['default'] ) && ! empty( $def['url'] ) ? $def['url'] . $def['logo']['default'] : '';
 	}
 
 	/** Μέγιστος αριθμός αρχείων ανά δικαιολογητικό και επιτρεπόμενοι τύποι (0.9.14). */

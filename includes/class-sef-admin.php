@@ -16,6 +16,8 @@ final class SEF_Admin {
 		add_action( 'admin_post_sef_test_mail', array( __CLASS__, 'test_mail' ) );
 		add_action( 'admin_post_sef_copy_form', array( __CLASS__, 'copy_form' ) );
 		add_action( 'admin_post_sef_restore_form', array( __CLASS__, 'restore_form' ) );
+		add_action( 'admin_post_sef_clone_form', array( __CLASS__, 'clone_form' ) );
+		add_action( 'admin_post_sef_delete_variant', array( __CLASS__, 'delete_variant' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'upgrade_notice' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( SEF_FILE ), array( __CLASS__, 'action_links' ) );
 	}
@@ -66,6 +68,65 @@ final class SEF_Admin {
 		}
 		wp_safe_redirect( add_query_arg( $args, admin_url( 'options-general.php' ) ) );
 		exit;
+	}
+
+	/** 0.9.22: αντίγραφο εντύπου (π.χ. ίδια πράξη ανάληψης με άλλο λογότυπο/έργο). */
+	public static function clone_form() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Δεν επιτρέπεται.' );
+		}
+		check_admin_referer( 'sef_clone_form' );
+		$base = isset( $_GET['form'] ) ? sanitize_key( wp_unslash( $_GET['form'] ) ) : '';
+		$all  = SEF_Forms::all();
+		$args = array( 'page' => self::SLUG, 'tab' => 'forms' );
+		if ( ! isset( $all[ $base ] ) || empty( $all[ $base ]['clonable'] ) ) {
+			$args['sef_copy_err'] = rawurlencode( 'Το έντυπο δεν αντιγράφεται.' );
+		} else {
+			$src  = ! empty( $all[ $base ]['variant_of'] ) ? $all[ $base ]['variant_of'] : $base;
+			$raw  = get_option( SEF_Settings::OPTION, array() );
+			$raw  = is_array( $raw ) ? $raw : array();
+			$vars = isset( $raw['variants'] ) && is_array( $raw['variants'] ) ? $raw['variants'] : SEF_Settings::default_variants();
+			$n    = 2;
+			while ( isset( $vars[ $src . '_v' . $n ] ) || isset( $all[ $src . '_v' . $n ] ) ) {
+				$n++;
+			}
+			$vid          = $src . '_v' . $n;
+			$vars[ $vid ] = array( 'base' => $src, 'label' => $all[ $base ]['label'] . ' – αντίγραφο ' . $n );
+			$from            = SEF_Settings::form( $base, $all[ $base ] );
+			$raw['variants'] = $vars;
+			update_option( SEF_Settings::OPTION, $raw ); // 1) το αντίγραφο γίνεται γνωστό έντυπο
+			SEF_Forms::flush();
+			SEF_Settings::flush();
+			// 2) ξεκινά ανενεργό, με το λογότυπο του εντύπου από το οποίο φτιάχτηκε
+			$raw                  = get_option( SEF_Settings::OPTION, array() );
+			$raw['forms'][ $vid ] = array( 'enabled' => '0', 'mode' => $from['mode'], 'gov' => $from['gov'], 'logo' => $from['logo'], 'logo_id' => $from['logo_id'] );
+			update_option( SEF_Settings::OPTION, $raw );
+			SEF_Forms::flush();
+			$args['sef_cloned'] = rawurlencode( $vid );
+		}
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'options-general.php' ) ) . '#sef-form-' . ( isset( $vid ) ? $vid : $base ) );
+		exit;
+	}
+
+	public static function delete_variant() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Δεν επιτρέπεται.' );
+		}
+		check_admin_referer( 'sef_delete_variant' );
+		$vid  = isset( $_GET['form'] ) ? sanitize_key( wp_unslash( $_GET['form'] ) ) : '';
+		$raw  = get_option( SEF_Settings::OPTION, array() );
+		$raw  = is_array( $raw ) ? $raw : array();
+		$vars = isset( $raw['variants'] ) && is_array( $raw['variants'] ) ? $raw['variants'] : SEF_Settings::default_variants();
+		unset( $vars[ $vid ], $raw['forms'][ $vid ] );
+		$raw['variants'] = $vars;
+		update_option( SEF_Settings::OPTION, $raw );
+		SEF_Forms::flush();
+		wp_safe_redirect( add_query_arg( array( 'page' => self::SLUG, 'tab' => 'forms', 'sef_vdel' => 1 ), admin_url( 'options-general.php' ) ) );
+		exit;
+	}
+
+	private static function action_url( $action, $id ) {
+		return wp_nonce_url( add_query_arg( array( 'action' => $action, 'form' => $id ), admin_url( 'admin-post.php' ) ), $action );
 	}
 
 	/** Επαναφορά στο ενσωματωμένο (το προσαρμοσμένο αρχειοθετείται, δεν διαγράφεται). */
@@ -435,6 +496,12 @@ final class SEF_Admin {
 					<p class="description">Η επαναφορά δεν σβήνει τίποτα: η προσαρμοσμένη εκδοχή μετακινείται στο φάκελο αρχείου. Αν θέλετε να κρατήσετε τις αλλαγές σας στη νέα έκδοση, πατήστε «Επαναφορά» και μετά «Αντιγραφή για προσαρμογή» και περάστε ξανά τις αλλαγές σας.</p>
 				</div>
 			<?php endif; ?>
+			<?php if ( isset( $_GET['sef_cloned'] ) ) : // phpcs:ignore ?>
+				<div class="notice notice-success is-dismissible"><p>Δημιουργήθηκε αντίγραφο του εντύπου, <b>ανενεργό</b>. Δώστε του όνομα (π.χ. το έργο ΕΣΠΑ), διαλέξτε λογότυπο, ενεργοποιήστε το και πατήστε «Αποθήκευση».</p></div>
+			<?php endif; ?>
+			<?php if ( isset( $_GET['sef_vdel'] ) ) : // phpcs:ignore ?>
+				<div class="notice notice-success is-dismissible"><p>Το αντίγραφο διαγράφηκε.</p></div>
+			<?php endif; ?>
 			<?php if ( isset( $_GET['sef_copied'] ) ) : // phpcs:ignore ?>
 				<div class="notice notice-success is-dismissible"><p>Δημιουργήθηκε ο φάκελος <code class="sef-code-path"><?php echo esc_html( SEF_Forms::custom_dir() . sanitize_key( wp_unslash( $_GET['sef_copied'] ) ) ); // phpcs:ignore ?></code>. Επεξεργαστείτε τα αρχεία <code>form.php</code> και <code>template.php</code> με τη Διαχείριση αρχείων του hosting ή FTP.</p></div>
 			<?php elseif ( isset( $_GET['sef_copy_err'] ) ) : // phpcs:ignore ?>
@@ -543,9 +610,12 @@ final class SEF_Admin {
 								$tomus = SEF_Forms::to_music( $f );
 								$base  = SEF_Settings::OPTION . '[forms][' . $id . ']';
 								?>
-								<tr class="<?php echo $other ? 'is-other-level' : ''; ?>" <?php echo self::scope_attrs( $f['levels'], $f['school_kinds'], ! empty( $f['primary_to_music'] ) ); // phpcs:ignore ?>>
+								<tr id="sef-form-<?php echo esc_attr( $id ); ?>" class="<?php echo $other ? 'is-other-level' : ''; ?>" <?php echo self::scope_attrs( $f['levels'], $f['school_kinds'], ! empty( $f['primary_to_music'] ) ); // phpcs:ignore ?>>
 									<td class="col-on"><label class="sef-toggle"><input type="checkbox" name="<?php echo esc_attr( $base . '[enabled]' ); ?>" value="1" <?php checked( $conf['enabled'] ); ?>><span class="screen-reader-text">Ενεργό: <?php echo esc_html( $f['label'] ); ?></span></label></td>
-									<td><strong><?php echo esc_html( $f['label'] ); ?></strong>
+									<td><?php if ( 'variant' === $f['source'] ) : ?>
+											<input type="text" class="regular-text sef-variant-label" name="<?php echo esc_attr( $base . '[label]' ); ?>" value="<?php echo esc_attr( $f['label'] ); ?>" maxlength="120" aria-label="Όνομα αντιγράφου">
+											<span class="sef-source sef-source-custom">Αντίγραφο του «<?php echo esc_html( $forms[ $f['variant_of'] ]['label'] ?? $f['variant_of'] ); ?>»</span>
+										<?php else : ?><strong><?php echo esc_html( $f['label'] ); ?></strong><?php endif; ?>
 										<?php if ( 'custom' === $f['source'] ) : ?><span class="sef-source sef-source-custom">Πρόσθετο</span>
 										<?php elseif ( 'override' === $f['source'] ) : ?><span class="sef-source sef-source-override">Προσαρμοσμένο<?php echo $f['base_version'] ? ' · από ' . esc_html( $f['base_version'] ) : ''; ?></span>
 											<?php if ( ! empty( $f['outdated'] ) ) : ?><span class="sef-source sef-source-warn">Παλιά βάση</span><?php endif; ?>
@@ -591,6 +661,21 @@ final class SEF_Admin {
 										<?php if ( 'sheet' === $f['kind'] ) : ?>
 											<?php self::media_field( $base . '[file]', $conf['file'], false, 'Κενό έντυπο (Word/PDF)' ); ?>
 										<?php endif; ?>
+										<?php if ( ! empty( $f['logo'] ) && is_array( $f['logo'] ) ) : ?>
+											<span class="sef-logo-conf">
+												<label>Λογότυπο (κάτω μέρος):
+													<select name="<?php echo esc_attr( $base . '[logo]' ); ?>" data-sef-logo-mode>
+														<option value="default" <?php selected( $conf['logo'], 'default' ); ?>>Του εντύπου<?php echo ! empty( $f['logo']['default'] ) ? ' (ΕΣΠΑ 2021-2027)' : ''; ?></option>
+														<option value="custom" <?php selected( $conf['logo'], 'custom' ); ?>>Δική μου εικόνα</option>
+														<option value="none" <?php selected( $conf['logo'], 'none' ); ?>>Χωρίς λογότυπο</option>
+													</select>
+												</label>
+												<span data-sef-logo-custom<?php echo 'custom' === $conf['logo'] ? '' : ' hidden'; ?>><?php self::media_field( $base . '[logo_id]', $conf['logo_id'], false, 'Επιλογή εικόνας' ); ?></span>
+												<?php $lu = SEF_Forms::logo_url( $f ); if ( $lu ) : ?><img class="sef-logo-prev" src="<?php echo esc_url( $lu ); ?>" alt=""><?php endif; ?>
+											</span>
+										<?php endif; ?>
+										<?php if ( ! empty( $f['clonable'] ) ) : ?><br><a href="<?php echo esc_url( self::action_url( 'sef_clone_form', $id ) ); ?>" class="sef-copy-link">Αντίγραφο με άλλο λογότυπο / έργο</a><?php endif; ?>
+										<?php if ( 'variant' === $f['source'] ) : ?><br><a href="<?php echo esc_url( self::action_url( 'sef_delete_variant', $id ) ); ?>" class="sef-copy-link sef-del-link" onclick="return confirm('Να διαγραφεί το αντίγραφο «<?php echo esc_js( $f['label'] ); ?>»;');">Διαγραφή αντιγράφου</a><?php endif; ?>
 										<?php if ( 'builtin' === $f['source'] && 'external' !== $f['kind'] ) : ?><br><a href="<?php echo esc_url( self::copy_url( $id ) ); ?>" class="sef-copy-link">Αντιγραφή για προσαρμογή</a><?php endif; ?>
 										<?php if ( 'override' === $f['source'] ) : ?><br><a href="<?php echo esc_url( self::restore_url( $id ) ); ?>" class="sef-copy-link">Επαναφορά στο ενσωματωμένο</a><?php endif; ?>
 									</td>
