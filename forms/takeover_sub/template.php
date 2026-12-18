@@ -13,7 +13,8 @@
 		<div class="ap-row"><?php $T->label( 'mobile', 'Κινητό:' ); ?><?php $T->in( 'mobile', array( 'type' => 'tel', 'req' => 1, 'autocomplete' => 'tel' ) ); ?></div>
 		<div class="ap-row"><?php $T->label( 'email', 'Email:' ); ?><?php $T->in( 'email', array( 'type' => 'email', 'autocomplete' => 'email' ) ); ?></div>
 		<p class="ap-sec tk-sec">Πράξη τοποθέτησης – διάθεσης</p>
-		<div class="ap-row"><?php $T->label( 'act', 'Αριθμός/ημερ.:' ); ?><?php $T->in( 'act', array( 'maxlength' => 60, 'placeholder' => 'π.χ. 45/12-09-2026' ) ); ?></div>
+		<div class="ap-row"><?php $T->label( 'act', 'Αριθμός:' ); ?><?php $T->in( 'act', array( 'maxlength' => 60, 'placeholder' => 'π.χ. 45' ) ); ?></div>
+		<div class="ap-row"><?php $T->label( 'act_date', 'Ημερομηνία:' ); ?><?php $T->in( 'act_date', array( 'type' => 'date', 'class' => 'w-m' ) ); ?></div>
 		<div class="ap-row"><?php $T->label( 'ada', 'ΑΔΑ:' ); ?><?php $T->in( 'ada', array( 'maxlength' => 30 ) ); ?></div>
 	</div>
 	<div class="ap-col">

@@ -480,7 +480,7 @@
       var att = [];
       Array.prototype.forEach.call(sheet.querySelectorAll('[data-sef-attach] input[type=checkbox]'), function (c) { if (c.checked) { att.push(c.value); } });
       if (att.length) { f.attachments = att; }
-      return JSON.stringify({ app: 'school-eforms', v: 1, form: id, school: cfg.school || '', made: iso(new Date()), fields: f });
+      return JSON.stringify({ app: 'school-eforms', v: 1, form: id, base: fcfg.base || id, school: cfg.school || '', made: iso(new Date()), fields: f });
     }
     function escHtml(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function filename() {
