@@ -12,6 +12,7 @@ final class SEF_Admin {
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_init', array( __CLASS__, 'register' ) );
+		add_action( 'wp_dashboard_setup', array( __CLASS__, 'dashboard' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_post_sef_test_mail', array( __CLASS__, 'test_mail' ) );
 		add_action( 'admin_post_sef_copy_form', array( __CLASS__, 'copy_form' ) );
@@ -29,6 +30,47 @@ final class SEF_Admin {
 
 	public static function menu() {
 		add_options_page( 'Ηλεκτρονικά έντυπα', 'Ηλεκτρονικά έντυπα', 'manage_options', self::SLUG, array( __CLASS__, 'page' ) );
+	}
+
+	/** Πλαίσιο στην αρχική του πίνακα ελέγχου (0.9.25). Κρύβεται από τις «Επιλογές οθόνης». */
+	public static function dashboard() {
+		if ( current_user_can( 'manage_options' ) ) {
+			wp_add_dashboard_widget( 'sef_dashboard', 'Ηλεκτρονικά έντυπα', array( __CLASS__, 'dashboard_box' ) );
+		}
+	}
+
+	public static function dashboard_box() {
+		$settings = admin_url( 'options-general.php?page=' . self::SLUG );
+		echo SEF_Updater::notice_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped μέσα
+		if ( ! is_email( SEF_Settings::get()['school_email'] ) ) {
+			echo '<div class="notice notice-warning inline"><p>Δεν έχει οριστεί email σχολείου. <a href="' . esc_url( $settings ) . '">Συμπλήρωση</a></p></div>';
+		}
+		$forms    = SEF_Forms::available();
+		$seasonal = array();
+		foreach ( $forms as $f ) {
+			if ( ! empty( $f['seasonal'] ) ) {
+				$seasonal[] = $f['label'];
+			}
+		}
+		echo '<p>Διαθέσιμα έντυπα στην ιστοσελίδα: <b>' . count( $forms ) . '</b></p>';
+		if ( $seasonal ) {
+			echo '<p><b>Αυτή την περίοδο:</b> ' . esc_html( implode( ' · ', $seasonal ) ) . '</p>';
+		}
+		$acts = SEF_Settings::activities();
+		if ( $acts ) {
+			echo '<p><b>Δράσεις με ανοιχτές δηλώσεις:</b></p><ul>';
+			foreach ( array_slice( $acts, 0, 5 ) as $a ) {
+				$t = strtotime( (string) $a['from'] );
+				echo '<li>' . esc_html( ( $t ? gmdate( 'j/n/Y', $t ) . ' — ' : '' ) . $a['title'] ) . '</li>';
+			}
+			echo '</ul>';
+		}
+		echo '<p><a class="button" href="' . esc_url( $settings ) . '">Ρυθμίσεις</a> ';
+		$url = SEF_Promo::forms_url();
+		if ( $url ) {
+			echo '<a class="button" href="' . esc_url( $url ) . '">Σελίδα εντύπων</a>';
+		}
+		echo '</p>';
 	}
 
 	public static function register() {

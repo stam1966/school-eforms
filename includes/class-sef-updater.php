@@ -288,6 +288,16 @@ class SEF_Updater {
 		echo '<div class="notice notice-' . esc_attr( $type ) . ' is-dismissible"><p><b>School e-Forms:</b> ' . $status . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped μέσα
 	}
 
+	/** Μήνυμα για τον πίνακα ελέγχου, όταν το WordPress έχει βρει νεότερη έκδοση (0.9.25). */
+	public static function notice_html() {
+		$found = get_site_transient( 'update_plugins' );
+		$new   = isset( $found->response[ self::basename() ]->new_version ) ? (string) $found->response[ self::basename() ]->new_version : '';
+		if ( '' === $new || ! self::enabled() || ! current_user_can( 'update_plugins' ) || ! version_compare( $new, self::installed_version(), '>' ) ) {
+			return '';
+		}
+		return '<div class="notice notice-warning inline"><p>Υπάρχει νέα έκδοση <b>' . esc_html( $new ) . '</b> του School e-Forms. <a href="' . esc_url( self::upgrade_url() ) . '">Ενημέρωση τώρα</a></p></div>';
+	}
+
 	/** Σύνδεσμος που ενημερώνει απευθείας το πρόσθετο. */
 	private static function upgrade_url() {
 		$base = self::basename();
