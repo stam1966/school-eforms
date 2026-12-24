@@ -31,6 +31,7 @@ class SEF_Updater {
 		add_filter( 'upgrader_source_selection', array( __CLASS__, 'fix_folder' ), 10, 4 );
 		add_action( 'upgrader_process_complete', array( __CLASS__, 'clear' ), 10, 0 );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
+		add_action( 'admin_notices', array( __CLASS__, 'check_notice' ) );
 		add_action( 'admin_post_sef_update_check', array( __CLASS__, 'check_now' ) );
 	}
 
@@ -50,7 +51,7 @@ class SEF_Updater {
 	/**
 	 * Τα στοιχεία της τελευταίας έκδοσης (με προσωρινή μνήμη 3 ωρών· αποτυχία → 1 ώρα, για να μη
 	 * βαραίνει ο πίνακας όταν το GitHub δεν απαντά). $force: «Έλεγχος ξανά» στη σελίδα Ενημερώσεων
-	 * ή «Έλεγχος τώρα» στις ρυθμίσεις. Στην προσωρινή μνήμη μένουν και η ώρα του ελέγχου και,
+	 * ή «Έλεγχος για νέα έκδοση» στα «Πρόσθετα». Στην προσωρινή μνήμη μένουν και η ώρα του ελέγχου και,
 	 * αν απέτυχε, το σφάλμα (για την ένδειξη στις ρυθμίσεις).
 	 */
 	public static function info( $force = false ) {
@@ -247,12 +248,12 @@ class SEF_Updater {
 		delete_site_transient( self::CACHE );
 	}
 
-	/** Σύνδεσμος «Έλεγχος τώρα» (ρυθμίσεις του πρόσθετου). */
+	/** Σύνδεσμος «Έλεγχος για νέα έκδοση» (κατάλογος «Πρόσθετα»). */
 	public static function check_now_url() {
 		return wp_nonce_url( add_query_arg( array( 'action' => 'sef_update_check' ), admin_url( 'admin-post.php' ) ), 'sef_update_check' );
 	}
 
-	/** «Έλεγχος τώρα»: νέος έλεγχος στο GitHub και ανανέωση της λίστας ενημερώσεων του WordPress. */
+	/** «Έλεγχος για νέα έκδοση»: νέος έλεγχος στο GitHub και ανανέωση της λίστας ενημερώσεων του WordPress. */
 	public static function check_now() {
 		if ( ! current_user_can( 'update_plugins' ) && ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Δεν επιτρέπεται.' );
@@ -263,12 +264,37 @@ class SEF_Updater {
 		if ( function_exists( 'wp_update_plugins' ) ) {
 			wp_update_plugins();
 		}
-		$args = array( 'page' => 'school-eforms', 'tab' => 'send', 'sef_upd' => $info ? 'ok' : 'fail' );
-		wp_safe_redirect( add_query_arg( $args, admin_url( 'options-general.php' ) ) . '#sef-updates' );
+		wp_safe_redirect( add_query_arg( 'sef_upd', $info ? 'ok' : 'fail', self_admin_url( 'plugins.php' ) ) );
 		exit;
 	}
 
-	/** Κείμενο κατάστασης για τις ρυθμίσεις: τελευταίος έλεγχος, έκδοση στο GitHub ή σφάλμα. */
+	/** Το αποτέλεσμα του ελέγχου, πάνω από τον κατάλογο «Πρόσθετα» (0.9.24· πριν στις ρυθμίσεις). */
+	public static function check_notice() {
+		global $pagenow;
+		if ( 'plugins.php' !== $pagenow || ! isset( $_GET['sef_upd'] ) || ! current_user_can( 'update_plugins' ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- μόνο εμφάνιση
+			return;
+		}
+		$status = self::status_html();
+		if ( '' === $status ) {
+			return;
+		}
+		$c    = get_site_transient( self::CACHE );
+		$type = 'success';
+		if ( empty( $c['version'] ) ) {
+			$type = 'error';
+		} elseif ( version_compare( $c['version'], self::installed_version(), '>' ) ) {
+			$type = 'warning';
+		}
+		echo '<div class="notice notice-' . esc_attr( $type ) . ' is-dismissible"><p><b>School e-Forms:</b> ' . $status . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped μέσα
+	}
+
+	/** Σύνδεσμος που ενημερώνει απευθείας το πρόσθετο. */
+	private static function upgrade_url() {
+		$base = self::basename();
+		return wp_nonce_url( self_admin_url( 'update.php?action=upgrade-plugin&plugin=' . rawurlencode( $base ) ), 'upgrade-plugin_' . $base );
+	}
+
+	/** Κείμενο κατάστασης για το μήνυμα στα «Πρόσθετα»: τελευταίος έλεγχος, έκδοση στο GitHub ή σφάλμα. */
 	public static function status_html() {
 		if ( ! self::enabled() ) {
 			return '';
@@ -279,7 +305,7 @@ class SEF_Updater {
 		if ( is_array( $c ) && ! empty( $c['version'] ) ) {
 			$out .= 'Τελευταία έκδοση στο GitHub: <b>' . esc_html( $c['version'] ) . '</b>';
 			$out .= version_compare( $c['version'], $have, '>' )
-				? ' — <a href="' . esc_url( self_admin_url( 'update-core.php' ) ) . '">ενημέρωση τώρα</a>'
+				? ' — <a href="' . esc_url( self::upgrade_url() ) . '">ενημέρωση τώρα</a>'
 				: ' (έχετε την τελευταία, ' . esc_html( $have ) . ')';
 			$out .= '.';
 		} elseif ( is_array( $c ) && ! empty( $c['error'] ) ) {
@@ -298,7 +324,15 @@ class SEF_Updater {
 	public static function row_meta( $links, $file ) {
 		if ( self::basename() === $file ) {
 			$links[] = '<a href="' . esc_url( self::REPO ) . '" target="_blank" rel="noopener noreferrer">GitHub</a>';
-			if ( ! self::enabled() ) {
+			if ( self::enabled() ) {
+				if ( current_user_can( 'update_plugins' ) ) {
+					$links[] = '<a href="' . esc_url( self::check_now_url() ) . '">Έλεγχος για νέα έκδοση</a>';
+					$c       = get_site_transient( self::CACHE );
+					if ( is_array( $c ) && ! empty( $c['error'] ) ) {
+						$links[] = '<span>Ο τελευταίος έλεγχος απέτυχε</span>';
+					}
+				}
+			} else {
 				$links[] = '<span>Ο έλεγχος ενημερώσεων είναι απενεργοποιημένος</span>';
 			}
 		}
